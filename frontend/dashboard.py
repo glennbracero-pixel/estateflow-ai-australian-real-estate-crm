@@ -869,12 +869,51 @@ with tab4:
     report_col4.metric("Total properties", len(properties))
     report_col5.metric("Available properties", len(available_properties))
 
+    property_status_counts = {
+        status: sum(
+            1 for prop in properties
+            if prop.get("listing_status") == status
+        )
+        for status in ["available", "under_offer", "sold"]
+    }
+
     sold_properties = [
         prop for prop in properties
         if prop.get("listing_status") == "sold"
     ]
 
     st.metric("Sold properties", len(sold_properties))
+
+    st.markdown("#### Property listing status breakdown")
+
+    st.bar_chart(
+        property_status_counts,
+        x_label="Listing status",
+        y_label="Number of properties",
+    )
+
+    st.markdown("#### Property status summary")
+
+    property_status_summary = []
+
+    for status, count in property_status_counts.items():
+        percentage = (
+            count / len(properties) * 100
+            if properties else 0
+        )
+
+        property_status_summary.append({
+            "Listing status": status.replace("_", " ").title(),
+            "Number of properties": count,
+            "Percentage": f"{percentage:.1f}%"
+        })
+
+    st.dataframe(
+        property_status_summary,
+        use_container_width=True,
+        hide_index=True
+    )
+
 
     # Viewing activity
     st.divider()
