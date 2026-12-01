@@ -799,9 +799,8 @@ with tab3:
 with tab4:
     st.subheader("Business Overview")
 
+    # Lead distribution
     st.markdown("#### Lead distribution")
-
-    report_col1, report_col2 = st.columns(2)
 
     report_col1, report_col2, report_col3 = st.columns(3)
 
@@ -821,14 +820,7 @@ with tab4:
         help="Percentage of leads with a qualified or closed status."
     )
 
-    st.markdown("#### Lead status breakdown")
-
-    st.metric(
-        "Lead conversion rate",
-        f"{lead_conversion_rate:.1f}%",
-        help="Percentage of leads with a qualified or closed status."
-    )
-
+    # Lead status chart
     st.markdown("#### Lead status breakdown")
 
     lead_status_counts = {
@@ -845,14 +837,15 @@ with tab4:
         y_label="Number of leads",
     )
 
+    # Property inventory
     st.divider()
 
     st.markdown("#### Property inventory")
 
-    report_col3, report_col4 = st.columns(2)
+    report_col4, report_col5 = st.columns(2)
 
-    report_col3.metric("Total properties", len(properties))
-    report_col4.metric("Available properties", len(available_properties))
+    report_col4.metric("Total properties", len(properties))
+    report_col5.metric("Available properties", len(available_properties))
 
     sold_properties = [
         prop for prop in properties
@@ -861,14 +854,15 @@ with tab4:
 
     st.metric("Sold properties", len(sold_properties))
 
+    # Viewing activity
     st.divider()
 
     st.markdown("#### Viewing activity")
 
-    report_col5, report_col6 = st.columns(2)
+    report_col6, report_col7 = st.columns(2)
 
-    report_col5.metric("Total viewing requests", len(viewings))
-    report_col6.metric("Confirmed viewings", len(confirmed_viewings))
+    report_col6.metric("Total viewing requests", len(viewings))
+    report_col7.metric("Confirmed viewings", len(confirmed_viewings))
 
 
 # ============================================================
