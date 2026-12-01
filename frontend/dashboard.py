@@ -647,6 +647,24 @@ with tab3:
             hide_index=True,
         )
 
+        # Export viewing appointments to CSV
+        viewing_csv_buffer = io.StringIO()
+
+        viewing_csv_writer = csv.DictWriter(
+            viewing_csv_buffer,
+            fieldnames=viewing_rows[0].keys()
+        )
+
+        viewing_csv_writer.writeheader()
+        viewing_csv_writer.writerows(viewing_rows)
+
+        st.download_button(
+            label="Download Viewing Report (CSV)",
+            data=viewing_csv_buffer.getvalue().encode("utf-8-sig"),
+            file_name="estateflow_viewing_report.csv",
+            mime="text/csv",
+        )
+
         st.divider()
 
         st.markdown("#### Manage a viewing request")
