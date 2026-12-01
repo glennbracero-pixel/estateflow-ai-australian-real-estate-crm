@@ -796,6 +796,22 @@ with tab4:
     report_col1.metric("Buyer enquiries", len(buyer_leads))
     report_col2.metric("Seller enquiries", len(seller_leads))
 
+    st.markdown("#### Lead status breakdown")
+
+    lead_status_counts = {
+        status: sum(
+            1 for lead in leads
+            if lead.get("status") == status
+        )
+        for status in ["new", "contacted", "qualified", "closed"]
+    }
+
+    st.bar_chart(
+        lead_status_counts,
+        x_label="Lead status",
+        y_label="Number of leads",
+    )
+
     st.divider()
 
     st.markdown("#### Property inventory")
