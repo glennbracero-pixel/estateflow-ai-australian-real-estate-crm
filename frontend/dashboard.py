@@ -803,8 +803,25 @@ with tab4:
 
     report_col1, report_col2 = st.columns(2)
 
+    report_col1, report_col2, report_col3 = st.columns(3)
+
     report_col1.metric("Buyer enquiries", len(buyer_leads))
     report_col2.metric("Seller enquiries", len(seller_leads))
+
+    qualified_leads = [
+        lead for lead in leads
+        if lead.get("status") == "qualified"
+    ]
+
+    report_col3.metric("Qualified leads", len(qualified_leads))
+
+    st.metric(
+        "Lead conversion rate",
+        f"{lead_conversion_rate:.1f}%",
+        help="Percentage of leads with a qualified or closed status."
+    )
+
+    st.markdown("#### Lead status breakdown")
 
     st.metric(
         "Lead conversion rate",
