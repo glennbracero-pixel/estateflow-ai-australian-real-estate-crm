@@ -2,6 +2,7 @@
 import json
 import csv
 import io
+from datetime import date, datetime, timedelta
 import urllib.error
 import urllib.request
 
@@ -855,6 +856,78 @@ with tab3:
 with tab4:
     st.subheader("Business Overview")
 
+    st.markdown("#### Reporting period")
+
+    reporting_period = st.selectbox(
+        "Select viewing date range",
+        [
+            "All dates",
+            "Last 30 days",
+            "Custom date range",
+        ],
+        key="reporting_period",
+    )
+
+    today = date.today()
+
+    if reporting_period == "Last 30 days":
+        report_start_date = today - timedelta(days=29)
+        report_end_date = today
+
+    elif reporting_period == "Custom date range":
+        date_col1, date_col2 = st.columns(2)
+
+        report_start_date = date_col1.date_input(
+            "Start date",
+            value=today - timedelta(days=29),
+            key="report_start_date",
+        )
+
+        report_end_date = date_col2.date_input(
+            "End date",
+            value=today,
+            key="report_end_date",
+        )
+
+        if report_start_date > report_end_date:
+            st.error("Start date cannot be later than end date.")
+
+    else:
+        report_start_date = None
+        report_end_date = None
+
+    if (
+        report_start_date is not None
+        and report_end_date is not None
+        and report_start_date <= report_end_date
+    ):
+        filtered_viewings = []
+
+        for viewing in viewings:
+            requested_date = viewing.get("requested_date")
+
+            try:
+                viewing_date = datetime.fromisoformat(
+                    requested_date.replace("Z", "+00:00")
+                ).date()
+
+                if report_start_date <= viewing_date <= report_end_date:
+                    filtered_viewings.append(viewing)
+
+            except (ValueError, AttributeError):
+                continue
+
+    elif reporting_period == "All dates":
+        filtered_viewings = viewings
+
+    else:
+        filtered_viewings = []
+
+    st.caption(
+        f"Showing {len(filtered_viewings)} of {len(viewings)} "
+        "viewing appointments for the selected period."
+    )
+
     # Lead distribution
     st.markdown("#### Lead distribution")
 
@@ -976,14 +1049,26 @@ with tab4:
 
     st.markdown("#### Viewing activity")
 
+    filtered_confirmed_viewings = [
+        viewing for viewing in filtered_viewings
+        if viewing.get("status") == "confirmed"
+    ]
+
     report_col6, report_col7 = st.columns(2)
 
-    report_col6.metric("Total viewing requests", len(viewings))
-    report_col7.metric("Confirmed viewings", len(confirmed_viewings))
+    report_col6.metric(
+        "Viewing requests",
+        len(filtered_viewings)
+    )
+
+    report_col7.metric(
+        "Confirmed viewings",
+        len(filtered_confirmed_viewings)
+    )
 
     viewing_status_counts = {
         status: sum(
-            1 for viewing in viewings
+            1 for viewing in filtered_viewings
             if viewing.get("status") == status
         )
         for status in ["requested", "confirmed", "completed", "cancelled"]
@@ -1003,8 +1088,8 @@ with tab4:
 
     for status, count in viewing_status_counts.items():
         percentage = (
-            count / len(viewings) * 100
-            if viewings else 0
+            count / len(filtered_viewings) * 100
+            if filtered_viewings else 0
         )
 
         viewing_status_summary.append({
@@ -1017,113 +1102,6 @@ with tab4:
         viewing_status_summary,
         use_container_width=True,
         hide_index=True
-    )
-
-    # Data Export Centre
-    st.divider()
-
-    st.markdown("### Data Export Centre")
-
-    st.write(
-        "Download business records for reporting, "
-        "record keeping, and spreadsheet analysis."
-    )
-
-    def build_csv_download(rows, fieldnames):
-        csv_buffer = io.StringIO()
-
-        csv_writer = csv.DictWriter(
-            csv_buffer,
-            fieldnames=fieldnames
-        )
-
-        csv_writer.writeheader()
-        csv_writer.writerows(rows)
-
-        return csv_buffer.getvalue().encode("utf-8-sig")
-
-    export_col1, export_col2, export_col3 = st.columns(3)
-
-    # Lead export
-    export_lead_rows = [
-        {
-            "Customer": lead.get("customer_name"),
-            "Email": lead.get("customer_email"),
-            "Lead Type": lead.get("lead_type"),
-            "Suburb": lead.get("suburb"),
-            "State": lead.get("state"),
-            "Postcode": lead.get("postcode"),
-            "Property Type": lead.get("property_type"),
-            "Status": lead.get("status"),
-        }
-        for lead in leads
-    ]
-
-    lead_fields = [
-        "Customer", "Email", "Lead Type", "Suburb",
-        "State", "Postcode", "Property Type", "Status"
-    ]
-
-    export_col1.download_button(
-        label="Download All Leads",
-        data=build_csv_download(export_lead_rows, lead_fields),
-        file_name="estateflow_all_leads.csv",
-        mime="text/csv",
-        use_container_width=True,
-    )
-
-    # Property export
-    export_property_rows = [
-        {
-            "Address": prop.get("address"),
-            "Suburb": prop.get("suburb"),
-            "State": prop.get("state"),
-            "Type": prop.get("property_type"),
-            "Bedrooms": prop.get("bedrooms"),
-            "Bathrooms": prop.get("bathrooms"),
-            "Price (AUD)": prop.get("price_aud"),
-            "Status": prop.get("listing_status"),
-        }
-        for prop in properties
-    ]
-
-    property_fields = [
-        "Address", "Suburb", "State", "Type",
-        "Bedrooms", "Bathrooms", "Price (AUD)", "Status"
-    ]
-
-    export_col2.download_button(
-        label="Download All Properties",
-        data=build_csv_download(export_property_rows, property_fields),
-        file_name="estateflow_all_properties.csv",
-        mime="text/csv",
-        use_container_width=True,
-    )
-
-    # Viewing export
-    export_viewing_rows = [
-        {
-            "Customer": viewing.get("customer_name"),
-            "Email": viewing.get("customer_email"),
-            "Property": viewing.get("address"),
-            "Suburb": viewing.get("suburb"),
-            "Requested Date": viewing.get("requested_date"),
-            "Status": viewing.get("status"),
-        }
-        for viewing in viewings
-    ]
-
-    viewing_fields = [
-        "Customer", "Email", "Property",
-        "Suburb", "Requested Date", "Status"
-    ]
-
-    export_col3.download_button(
-        label="Download All Viewings",
-        data=build_csv_download(export_viewing_rows, viewing_fields),
-        file_name="estateflow_all_viewings.csv",
-        mime="text/csv",
-        use_container_width=True,
     )
 
 # ============================================================
