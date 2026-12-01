@@ -1,4 +1,4 @@
-﻿# EstateFlow AI Ã¢â‚¬â€ Australian Real Estate CRM
+﻿# EstateFlow AI - Australian Real Estate CRM
 
 An AI-assisted real estate CRM and workflow automation prototype designed for Australian real estate agencies.
 
