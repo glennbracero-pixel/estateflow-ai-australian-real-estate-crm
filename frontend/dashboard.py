@@ -1,5 +1,7 @@
 
 import json
+import csv
+import io
 import urllib.error
 import urllib.request
 
@@ -261,6 +263,24 @@ with tab1:
                 lead_rows,
                 use_container_width=True,
                 hide_index=True,
+            )
+
+            # Export filtered leads to CSV
+            csv_buffer = io.StringIO()
+
+            csv_writer = csv.DictWriter(
+                csv_buffer,
+                fieldnames=lead_rows[0].keys()
+            )
+
+            csv_writer.writeheader()
+            csv_writer.writerows(lead_rows)
+
+            st.download_button(
+                label="Download Lead Report (CSV)",
+                data=csv_buffer.getvalue().encode("utf-8-sig"),
+                file_name="estateflow_lead_report.csv",
+                mime="text/csv",
             )
 
             st.divider()
