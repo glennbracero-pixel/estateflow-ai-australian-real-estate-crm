@@ -3,6 +3,7 @@ import json
 import csv
 import io
 from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 import urllib.error
 import urllib.request
 
@@ -868,7 +869,7 @@ with tab4:
         key="reporting_period",
     )
 
-    today = date.today()
+    today = datetime.now(ZoneInfo("Australia/Melbourne")).date()
 
     if reporting_period == "Last 30 days":
         report_start_date = today - timedelta(days=29)
