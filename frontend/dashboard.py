@@ -1135,6 +1135,81 @@ with tab4:
         hide_index=True
     )
 
+
+    # Data Export Centre
+    st.divider()
+
+    st.markdown("#### Data Export Centre")
+    st.caption(
+        "Download business records as CSV files for reporting "
+        "and further analysis."
+    )
+
+    def create_csv_export(records):
+        output = io.StringIO()
+
+        if records:
+            fieldnames = sorted({
+                key
+                for record in records
+                for key in record.keys()
+            })
+
+            writer = csv.DictWriter(
+                output,
+                fieldnames=fieldnames,
+                extrasaction="ignore"
+            )
+
+            writer.writeheader()
+
+            for record in records:
+                row = {}
+
+                for key in fieldnames:
+                    value = record.get(key)
+
+                    if isinstance(value, (dict, list)):
+                        value = json.dumps(value, ensure_ascii=False)
+
+                    row[key] = value
+
+                writer.writerow(row)
+
+        else:
+            output.write("No records available\n")
+
+        return output.getvalue()
+
+    export_col1, export_col2, export_col3 = st.columns(3)
+
+    with export_col1:
+        st.download_button(
+            label="Download All Leads (CSV)",
+            data=create_csv_export(leads),
+            file_name="estateflow_all_leads.csv",
+            mime="text/csv",
+            key="export_all_leads",
+        )
+
+    with export_col2:
+        st.download_button(
+            label="Download All Properties (CSV)",
+            data=create_csv_export(properties),
+            file_name="estateflow_all_properties.csv",
+            mime="text/csv",
+            key="export_all_properties",
+        )
+
+    with export_col3:
+        st.download_button(
+            label="Download All Viewings (CSV)",
+            data=create_csv_export(viewings),
+            file_name="estateflow_all_viewings.csv",
+            mime="text/csv",
+            key="export_all_viewings",
+        )
+
 # ============================================================
 # FOOTER
 # ============================================================
