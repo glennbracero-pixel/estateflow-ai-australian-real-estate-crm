@@ -113,8 +113,38 @@ st.set_page_config(
 )
 
 
-st.title("EstateFlow AI")
-st.subheader("Australian Real Estate Agent Dashboard")
+st.markdown(
+    """
+    <div style="
+        background: linear-gradient(120deg, #17365D, #2874A6);
+        padding: 28px 32px;
+        border-radius: 12px;
+        margin-bottom: 20px;
+    ">
+        <h1 style="color: white; margin: 0;">
+            🏡 EstateFlow AI
+        </h1>
+        <p style="
+            color: #E8F1FA;
+            font-size: 17px;
+            margin: 8px 0 0 0;
+        ">
+            Australian Real Estate Management Platform
+        </p>
+        <p style="
+            color: #D1E3F3;
+            font-size: 13px;
+            margin: 5px 0 0 0;
+        ">
+            Lead Management · Property Inventory · Viewing Appointments
+        </p>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
+
+st.divider()
+
 
 st.markdown(
     """
@@ -132,6 +162,29 @@ st.divider()
 leads_response = get_api_data("/leads")
 properties_response = get_api_data("/properties")
 viewings_response = get_api_data("/viewings")
+
+
+# Sidebar
+with st.sidebar:
+    st.markdown("## 🏡 EstateFlow AI")
+    st.caption("Australian Edition")
+
+    st.divider()
+
+    st.markdown("### System Information")
+    st.write("**Backend API**")
+    st.caption(API_BASE_URL)
+
+    st.write("**Database**")
+    st.caption("PostgreSQL")
+
+    st.write("**AI Engine**")
+    st.caption("Ollama · Qwen 3.5")
+
+    st.divider()
+
+    st.caption("Local Development Prototype")
+    st.caption("Australian Real Estate CRM")
 
 leads = leads_response.get("leads", []) if leads_response else []
 
@@ -185,6 +238,11 @@ requested_viewings = [
 
 
 # Dashboard summary.
+st.markdown("### Business at a glance")
+st.caption(
+    "A quick overview of leads, property availability, "
+    "and viewing activity."
+)
 col1, col2, col3, col4, col5 = st.columns(5)
 
 col1.metric("Total Leads", len(leads))
@@ -198,7 +256,12 @@ st.divider()
 
 
 tab1, tab2, tab3, tab4 = st.tabs(
-    ["Leads", "Properties", "Viewings", "Reports"]
+    [
+        "👥 Lead Management",
+        "🏡 Property Inventory",
+        "📅 Viewing Appointments",
+        "📊 Business Reports",
+    ]
 )
 
 
