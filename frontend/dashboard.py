@@ -826,6 +826,9 @@ with tab4:
 # FOOTER
 # ============================================================
 
+if st.button("Refresh Dashboard", type="primary"):
+    st.rerun()
+
 st.divider()
 
 if (
