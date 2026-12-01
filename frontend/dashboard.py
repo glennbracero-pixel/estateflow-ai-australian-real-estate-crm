@@ -12,6 +12,34 @@ import streamlit as st
 
 API_BASE_URL = "http://127.0.0.1:8000"
 
+def format_melbourne_datetime(value):
+    """Convert a stored UTC timestamp into Melbourne local time."""
+
+    if not value:
+        return "Date unavailable"
+
+    try:
+        parsed_datetime = datetime.fromisoformat(
+            value.replace("Z", "+00:00")
+        )
+
+        # Database timestamps are stored as UTC without timezone labels.
+        if parsed_datetime.tzinfo is None:
+            parsed_datetime = parsed_datetime.replace(
+                tzinfo=ZoneInfo("UTC")
+            )
+
+        melbourne_datetime = parsed_datetime.astimezone(
+            ZoneInfo("Australia/Melbourne")
+        )
+
+        return melbourne_datetime.strftime(
+            "%d %b %Y, %I:%M %p %Z"
+        )
+
+    except (ValueError, AttributeError):
+        return "Invalid date"
+
 
 def get_api_data(endpoint):
     """Retrieve information from the EstateFlow API."""
@@ -639,7 +667,9 @@ with tab3:
                 "Email": viewing.get("customer_email"),
                 "Property": viewing.get("address"),
                 "Suburb": viewing.get("suburb"),
-                "Requested Date": viewing.get("requested_date"),
+                "Requested Date": format_melbourne_datetime(
+    viewing.get("requested_date")
+),
                 "Status": viewing.get("status"),
             })
 
@@ -675,7 +705,7 @@ with tab3:
             (
                 f"{viewing.get('customer_name')} — "
                 f"{viewing.get('address')} — "
-                f"{viewing.get('requested_date')} "
+                f"{format_melbourne_datetime(viewing.get('requested_date'))} "
                 f"({viewing.get('status')})"
             ): viewing.get("viewing_id")
             for viewing in viewings
@@ -726,7 +756,7 @@ with tab3:
 
                 st.write(
                     f"**Requested date and time:** "
-                    f"{selected_viewing.get('requested_date')}"
+                    f"{format_melbourne_datetime(selected_viewing.get('requested_date'))}"
                 )
                 st.write(
                     f"**Customer notes:** "
