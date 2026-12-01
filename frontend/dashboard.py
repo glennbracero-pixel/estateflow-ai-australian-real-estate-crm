@@ -1085,6 +1085,62 @@ with tab4:
     # Property inventory
     st.divider()
 
+    st.markdown("#### Property performance overview")
+
+    performance_col1, performance_col2 = st.columns(2)
+
+    average_listing_price = (
+        sum(prop.get("price_aud", 0) for prop in properties)
+        / len(properties)
+        if properties else 0
+    )
+
+    average_available_price = (
+        sum(prop.get("price_aud", 0) for prop in available_properties)
+        / len(available_properties)
+        if available_properties else 0
+    )
+
+    performance_col1.metric(
+        "Average listing price",
+        f"AUD ${average_listing_price:,.0f}"
+    )
+
+    performance_col2.metric(
+        "Average available price",
+        f"AUD ${average_available_price:,.0f}"
+    )
+
+    st.markdown("#### Property type breakdown")
+
+    property_type_counts = {
+        property_type: sum(
+            1 for prop in properties
+            if prop.get("property_type") == property_type
+        )
+        for property_type in ["house", "townhouse", "apartment", "unit"]
+    }
+
+    st.bar_chart(
+        property_type_counts,
+        x_label="Property type",
+        y_label="Number of properties",
+    )
+
+    st.markdown("#### Listings by suburb")
+
+    suburb_counts = {}
+
+    for prop in properties:
+        suburb = prop.get("suburb", "Unknown")
+        suburb_counts[suburb] = suburb_counts.get(suburb, 0) + 1
+
+    st.bar_chart(
+        suburb_counts,
+        x_label="Suburb",
+        y_label="Number of properties",
+    )
+
     st.markdown("#### Property inventory")
 
     report_col4, report_col5 = st.columns(2)
