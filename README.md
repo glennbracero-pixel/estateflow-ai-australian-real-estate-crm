@@ -1,264 +1,296 @@
-\# EstateFlow AI — Australian Edition
+﻿# EstateFlow AI Ã¢â‚¬â€ Australian Real Estate CRM
 
+An AI-assisted real estate CRM and workflow automation prototype designed for Australian real estate agencies.
 
+EstateFlow AI helps agents organise buyer and seller enquiries, extract property requirements, assess lead priorities, match buyers with sample properties, and manage viewing requests.
 
-An AI-powered real estate lead management and workflow automation platform designed for Australian real estate agencies.
+**Project status:** Working local prototype under active development.
 
+## Project Overview
 
+Australian real estate agencies handle enquiries from buyers and sellers across multiple suburbs, property types, and price ranges.
 
-\## Project Overview
+EstateFlow AI demonstrates how Python, artificial intelligence, database technology, and workflow automation can help organise these activities.
 
+The project uses Australian terminology, state abbreviations, four-digit postcodes, and AUD currency conventions.
 
+The initial version uses synthetic demonstration data rather than real customer information.
 
-EstateFlow AI aims to help real estate agents manage buyer and seller enquiries, understand customer requirements, identify suitable property matches, and organise follow-ups.
+## Key Features
 
+### 1. Lead Management
 
+- Create and manage buyer and seller enquiries.
+- Validate customer information.
+- Support Australian states and territories.
+- Validate four-digit postcodes against approximate state ranges.
+- Track lead statuses: new, contacted, qualified, and closed.
 
-The system combines AI-assisted information extraction with transparent business rules and automated workflows.
+### 2. AI Buyer Requirement Extraction
 
+- Analyse buyer enquiry messages using a locally running AI model.
+- Extract property requirements from natural-language messages.
+- Identify explicit, inferred, and missing information.
+- Validate extracted requirements using Pydantic schemas.
+- Allow requirements to be reviewed before saving them as agent-confirmed.
 
+AI-generated information may be incorrect and requires human review.
 
-\## Planned Features
+### 3. Lead Scoring
 
+- Apply explainable, rule-based lead scoring.
+- Assess lead information using deterministic Python business rules.
+- Record relevant lead activity.
 
+The scoring system is designed to support agent decisions, not replace professional judgement.
 
-\- Buyer and seller lead management
+### 4. Property Management and Matching
 
-\- AI-assisted enquiry analysis
+- Maintain a sample property inventory.
+- Search properties by suburb, state, property type, and listing status.
+- Match buyer requirements against available demonstration properties.
+- Consider budget, bedrooms, bathrooms, and postcode where provided.
+- Exclude properties that are not marked as available.
 
-\- Transparent lead priority scoring
+Property information is demonstration data and does not represent live market availability.
 
-\- Australian property matching
+### 5. Viewing Appointment Management
 
-\- Property enquiry tracking
+- Create viewing requests.
+- Prevent duplicate viewing requests.
+- Detect overlapping appointments for the same property when requests are created.
+- Track viewing statuses.
+- Record viewing activity.
+- Validate allowed status transitions.
 
-\- Follow-up email drafts requiring human approval
+Supported status transitions:
 
-\- Agent dashboard and reporting
-
-\- Workflow automation and error logging
-
-
-
-\## Technology Stack
-
-
-
-\- Python 3.13
-
-\- FastAPI
-
-\- PostgreSQL
-
-\- Ollama and Qwen 3.5
-
-\- n8n
-
-\- Streamlit
-
-\- Docker
-
-\- pytest
-
-
-
-\## Target Market
-
-
-
-Australian real estate agencies.
-
-
-
-The project will use Australian states, suburbs, postcodes, property types, and AUD currency conventions.
-
-
-
-\## Development Status
-
-
-
-Currently under development.
-
-
-
-This is a local prototype using synthetic demonstration data. It is not yet a production-ready real estate platform.
-
-
-
-\## Project Goals
-
-
-
-Build a practical, maintainable AI automation system that demonstrates real-world business workflow automation skills and can eventually be adapted for real estate agency clients.
-
-
-
-\## Viewing Appointment Conflict Protection
-
-
-
-EstateFlow AI includes a 60-minute appointment conflict protection
-
-system for property viewings.
-
-
-
-Features:
-
-\- Prevents overlapping viewing appointments for the same property.
-
-\- Allows adjacent appointments without unnecessary time gaps.
-
-\- Ignores cancelled appointments when checking conflicts.
-
-\- Uses database row locking to protect against simultaneous booking requests.
-
-\- Returns HTTP 409 Conflict when an appointment overlaps.
-
-
-
-Test results:
-
-\- Overlapping appointment: HTTP 409 (passed).
-
-\- Adjacent appointment: HTTP 201 (passed).
-
-
-
-Additional cancellation tests:
-
-\- Viewing cancellation: Successfully changed status to cancelled.
-
-\- Activity history: Cancellation recorded with previous and new status.
-
-\- Rebooking after cancellation: HTTP 201 (passed).
-
-
-
-Result: Cancelled appointments no longer block future bookings
-
-for the same property and time slot.
-
-
-
-Current limitation:
-
-\- Viewing duration is fixed at 60 minutes.
-
-\- Agent calendar integration and authenticated agent approval
-
-&#x20; are not yet implemented.
-
-
-
-Status: Tested local prototype.
-
-
-
-\## Viewing Appointment Management
-
-
-
-EstateFlow AI includes a viewing appointment management system designed for Australian real estate workflows.
-
-
-
-\### Features
-
-
-
-\- Create and track property viewing requests.
-
-\- Prevent duplicate viewing requests.
-
-\- Detect overlapping appointments for the same property.
-
-\- Support appointment status updates.
-
-\- Record status changes in an activity history.
-
-\- Protect appointment records with validated status transitions.
-
-\- Use database transactions to update appointment status and activity history together.
-
-
-
-\### Appointment Status Workflow
-
-
-
-The system enforces the following transitions:
-
-
-
-| Current Status | Allowed Next Status |
-
+| Current status | Allowed next status |
 |---|---|
+| requested | confirmed, cancelled |
+| confirmed | completed, cancelled |
+| completed | None |
+| cancelled | None |
 
-| Requested | Confirmed, Cancelled |
-
-| Confirmed | Completed, Cancelled |
-
-| Completed | No further transitions |
-
-| Cancelled | No further transitions |
-
-
-
-Repeating the current status is treated as a no-op and does not create a duplicate activity record.
-
-
+Repeating the current status is treated as an idempotent no-op.
 
 Invalid status transitions return HTTP 409 Conflict.
 
+### 6. Database and Activity Logging
 
+- Store lead and property information in PostgreSQL.
+- Store agent-confirmed buyer requirements.
+- Record property status changes.
+- Record viewing appointment activity.
+- Use database transactions for important multi-step updates.
 
-\### Testing
+Activity records are not yet linked to authenticated agent identities.
 
+## Technology Stack
 
+| Technology | Purpose |
+|---|---|
+| Python 3.13 | Main application language |
+| FastAPI | Backend API |
+| Pydantic | Data validation |
+| PostgreSQL | Relational database |
+| Psycopg | PostgreSQL connectivity |
+| Ollama | Local AI runtime |
+| Qwen 3.5 4B | Buyer requirement extraction |
+| Streamlit | Agent dashboard interface |
+| n8n | Planned workflow automation integration |
+| Docker Compose | Local database environment |
+| pytest | Automated testing |
+| Git and GitHub | Version control and project documentation |
 
-\### Automated Testing
+## System Architecture
 
+The project uses a modular architecture consisting of a Python backend, PostgreSQL database, local AI model, and Streamlit interface.
 
+See the [System Architecture Documentation](documentation/architecture.md) for the architecture diagram, technology details, and implementation limitations.
 
-EstateFlow AI uses pytest for automated testing.
+## Local Setup
 
+### Requirements
 
+- Windows, macOS, or Linux
+- Python 3.13 recommended
+- Docker Desktop with Docker Compose
+- Ollama
+- PostgreSQL through the included Docker Compose configuration
 
-Current test coverage includes:
+### 1. Clone the repository
 
-
-
-\- Activity logging and chronological activity history.
-
-\- Lead priority scoring across high, medium, and low categories.
-
-\- Valid and invalid viewing appointment status transitions.
-
-\- Viewing service behavior using simulated database connections.
-
-\- Prevention of duplicate activity records when the same status is submitted.
-
-\- Handling of missing viewing records.
-
-
-
-\*\*Latest test result:\*\* 22 tests passed.
-
-
-
-Run the complete test suite locally:
-
-
-
-```powershell
-
-python -m pytest -v
-
+```bash
+git clone https://github.com/glennbracero-pixel/estateflow-ai-australian-real-estate-crm.git
+cd estateflow-ai-australian-real-estate-crm
 ```
 
+### 2. Create a virtual environment
 
+On Windows PowerShell:
 
-\*\*Current limitation:\*\* Service tests use simulated database connections. They do not replace full integration testing against a dedicated test database.
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
+
+### 3. Install dependencies
+
+```powershell
+python -m pip install fastapi "uvicorn[standard]" pydantic email-validator "psycopg[binary]" python-dotenv pytest streamlit pytest-mock
+```
+
+### 4. Configure environment variables
+
+Create your local environment file from the example:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Edit `.env` and replace the placeholder database password with a private local development password.
+
+Use the same password in `DATABASE_URL` and `POSTGRES_PASSWORD`.
+
+Never commit `.env` to GitHub.
+
+### 5. Start PostgreSQL
+
+```powershell
+docker compose up -d
+```
+
+### 6. Start the backend
+
+With the virtual environment activated:
+
+```powershell
+uvicorn backend.main:app --reload
+```
+
+Backend address:
+
+http://127.0.0.1:8000
+
+Interactive API documentation:
+
+http://127.0.0.1:8000/docs
+
+### 7. Start the dashboard
+
+Open another PowerShell window, navigate to the project folder, activate the virtual environment, and run:
+
+```powershell
+python -m streamlit run frontend/dashboard.py
+```
+
+Dashboard address:
+
+http://localhost:8501
+
+### 8. Local AI configuration
+
+Install Ollama and obtain the Qwen model used by the project:
+
+```powershell
+ollama pull qwen3.5:4b
+```
+
+The AI extraction component communicates with the local Ollama service.
+
+## Automated Testing
+
+The project uses pytest for automated testing.
+
+Run the test suite:
+
+```powershell
+python -m pytest -v
+```
+
+The documented test suite contains 22 passing tests covering:
+
+- Activity logging
+- Lead scoring
+- Viewing status transition rules
+- Viewing status service behaviour
+- Valid and invalid status changes
+- Repeated status updates
+- Missing viewing records
+
+Some service tests use simulated database connections. These tests do not replace full integration testing against a dedicated PostgreSQL test database.
+
+## Safety and Human Oversight
+
+EstateFlow AI is an assistance tool, not an autonomous real estate decision-maker.
+
+Important safeguards include:
+
+- AI-extracted requirements require human review.
+- Property matching uses stored demonstration information.
+- No live property availability is claimed.
+- No automatic customer emails are sent.
+- Agent confirmation flags are not a substitute for secure authentication.
+- Sensitive customer information should not be used in public demonstrations.
+- Lead scoring should use explainable business criteria, not protected personal characteristics.
+
+## Current Limitations
+
+This is a local development prototype, not a production-ready client system.
+
+Current limitations include:
+
+- No production deployment or 24/7 availability.
+- Authentication and role-based access control are not implemented.
+- Agent confirmation is not secured through authenticated identity.
+- n8n integration is planned but not completed for this project.
+- Dashboard-to-backend integration requires further verification.
+- No live property listing integration.
+- No calendar integration or external appointment notifications.
+- Viewing appointments use a fixed 60-minute duration.
+- Appointment overlap checks occur when requests are created.
+- Postcode validation uses approximate ranges rather than an authoritative postcode database.
+- Full PostgreSQL integration testing remains to be completed.
+
+## Planned Improvements
+
+- Complete dashboard and backend integration.
+- Integrate n8n for follow-ups and reminders.
+- Add secure agent authentication and permissions.
+- Add comprehensive PostgreSQL integration tests.
+- Improve Australian postcode and timezone validation.
+- Introduce secure deployment configuration.
+- Add reporting and dashboard analytics.
+- Explore calendar integration.
+- Add rental enquiry management.
+
+## Project Goals
+
+This project demonstrates practical experience with:
+
+- AI integration using local language models.
+- Python backend development.
+- REST API design.
+- Relational database management.
+- Business workflow automation.
+- Explainable lead scoring.
+- Property matching logic.
+- Appointment conflict prevention.
+- Automated software testing.
+- Git and GitHub project management.
+
+## Security Notice
+
+Never commit database passwords, API keys, access tokens, OAuth credentials, private environment files, or real customer information to a public repository.
+
+Use synthetic data for public demonstrations.
+
+---
+
+**Project:** EstateFlow AI Ã¢â‚¬â€ Australian Edition  
+**Developer:** Glenn Bracero  
+**Repository:** [GitHub Ã¢â‚¬â€ EstateFlow AI](https://github.com/glennbracero-pixel/estateflow-ai-australian-real-estate-crm)  
+**Status:** Local development prototype
+
 
