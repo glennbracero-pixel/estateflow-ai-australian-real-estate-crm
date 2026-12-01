@@ -107,7 +107,7 @@ Activity records are not yet linked to authenticated agent identities.
 
 The project uses a modular architecture consisting of a Python backend, PostgreSQL database, local AI model, and Streamlit interface.
 
-See the [System Architecture Documentation](https://github.com/glennbracero-pixel/estateflow-ai-australian-real-estate-crm/blob/main/documentation/architecture.md) for the architecture diagram, technology details, and implementation limitations.
+See the [System Architecture Documentation](documentation/architecture.md) for the architecture diagram, technology details, and implementation limitations.
 
 ## Local Setup
 
