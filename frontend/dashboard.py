@@ -925,6 +925,45 @@ with tab4:
     report_col6.metric("Total viewing requests", len(viewings))
     report_col7.metric("Confirmed viewings", len(confirmed_viewings))
 
+    viewing_status_counts = {
+        status: sum(
+            1 for viewing in viewings
+            if viewing.get("status") == status
+        )
+        for status in ["requested", "confirmed", "completed", "cancelled"]
+    }
+
+    st.markdown("#### Viewing appointment status breakdown")
+
+    st.bar_chart(
+        viewing_status_counts,
+        x_label="Viewing status",
+        y_label="Number of appointments",
+    )
+
+    st.markdown("#### Viewing appointment status summary")
+
+    viewing_status_summary = []
+
+    for status, count in viewing_status_counts.items():
+        percentage = (
+            count / len(viewings) * 100
+            if viewings else 0
+        )
+
+        viewing_status_summary.append({
+            "Viewing status": status.title(),
+            "Number of appointments": count,
+            "Percentage": f"{percentage:.1f}%"
+        })
+
+    st.dataframe(
+        viewing_status_summary,
+        use_container_width=True,
+        hide_index=True
+    )
+
+
 
 # ============================================================
 # FOOTER
