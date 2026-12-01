@@ -126,6 +126,16 @@ seller_leads = [
     if lead.get("lead_type") == "seller"
 ]
 
+qualified_or_closed_leads = sum(
+    1 for lead in leads
+    if lead.get("status") in ["qualified", "closed"]
+)
+
+lead_conversion_rate = (
+    qualified_or_closed_leads / len(leads) * 100
+    if leads else 0
+)
+
 available_properties = [
     prop for prop in properties
     if prop.get("listing_status") == "available"
@@ -795,6 +805,12 @@ with tab4:
 
     report_col1.metric("Buyer enquiries", len(buyer_leads))
     report_col2.metric("Seller enquiries", len(seller_leads))
+
+    st.metric(
+        "Lead conversion rate",
+        f"{lead_conversion_rate:.1f}%",
+        help="Percentage of leads with a qualified or closed status."
+    )
 
     st.markdown("#### Lead status breakdown")
 
