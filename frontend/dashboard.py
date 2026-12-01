@@ -1,0 +1,846 @@
+
+import json
+import urllib.error
+import urllib.request
+
+import streamlit as st
+
+
+API_BASE_URL = "http://127.0.0.1:8000"
+
+
+def get_api_data(endpoint):
+    """Retrieve information from the EstateFlow API."""
+
+    request = urllib.request.Request(
+        f"{API_BASE_URL}{endpoint}",
+        headers={"Accept": "application/json"},
+        method="GET",
+    )
+
+    try:
+        with urllib.request.urlopen(request, timeout=15) as response:
+            return json.loads(response.read().decode("utf-8"))
+
+    except urllib.error.HTTPError as error:
+        try:
+            details = error.read().decode("utf-8")
+        except Exception:
+            details = str(error)
+
+        st.error(f"API request failed: HTTP {error.code}: {details}")
+        return None
+
+    except (urllib.error.URLError, TimeoutError):
+        st.error("Unable to connect to the EstateFlow API.")
+        return None
+
+    except json.JSONDecodeError:
+        st.error("The API returned an invalid response.")
+        return None
+
+
+def send_api_request(endpoint, method, payload):
+    """Send an update or matching request to the API."""
+
+    data = json.dumps(payload).encode("utf-8")
+
+    request = urllib.request.Request(
+        f"{API_BASE_URL}{endpoint}",
+        data=data,
+        headers={"Content-Type": "application/json"},
+        method=method,
+    )
+
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return json.loads(response.read().decode("utf-8"))
+
+    except urllib.error.HTTPError as error:
+        try:
+            details = error.read().decode("utf-8")
+        except Exception:
+            details = str(error)
+
+        st.error(f"API request failed: HTTP {error.code}: {details}")
+        return None
+
+    except (urllib.error.URLError, TimeoutError):
+        st.error("Unable to connect to the EstateFlow API.")
+        return None
+
+    except json.JSONDecodeError:
+        st.error("The API returned an invalid response.")
+        return None
+
+
+st.set_page_config(
+    page_title="EstateFlow AI",
+    page_icon="🏡",
+    layout="wide",
+)
+
+
+st.title("EstateFlow AI")
+st.subheader("Australian Real Estate Agent Dashboard")
+
+st.markdown(
+    """
+    Welcome to EstateFlow AI.
+
+    Manage buyer and seller enquiries, review lead priorities,
+    monitor property listings, and manage property viewing requests.
+    """
+)
+
+st.divider()
+
+
+# Retrieve information from the API.
+leads_response = get_api_data("/leads")
+properties_response = get_api_data("/properties")
+viewings_response = get_api_data("/viewings")
+
+leads = leads_response.get("leads", []) if leads_response else []
+
+properties = (
+    properties_response.get("properties", [])
+    if properties_response
+    else []
+)
+
+viewings = (
+    viewings_response.get("viewings", [])
+    if viewings_response
+    else []
+)
+
+
+buyer_leads = [
+    lead for lead in leads
+    if lead.get("lead_type") == "buyer"
+]
+
+seller_leads = [
+    lead for lead in leads
+    if lead.get("lead_type") == "seller"
+]
+
+available_properties = [
+    prop for prop in properties
+    if prop.get("listing_status") == "available"
+]
+
+confirmed_viewings = [
+    viewing for viewing in viewings
+    if viewing.get("status") == "confirmed"
+]
+
+requested_viewings = [
+    viewing for viewing in viewings
+    if viewing.get("status") == "requested"
+]
+
+
+# Dashboard summary.
+col1, col2, col3, col4, col5 = st.columns(5)
+
+col1.metric("Total Leads", len(leads))
+col2.metric("Buyer Leads", len(buyer_leads))
+col3.metric("Seller Leads", len(seller_leads))
+col4.metric("Available Properties", len(available_properties))
+col5.metric("Viewing Requests", len(viewings))
+
+
+st.divider()
+
+
+tab1, tab2, tab3, tab4 = st.tabs(
+    ["Leads", "Properties", "Viewings", "Reports"]
+)
+
+
+# ============================================================
+# LEADS TAB
+# ============================================================
+
+with tab1:
+    st.subheader("Customer Leads")
+
+    if leads:
+        st.markdown("#### Find a customer")
+
+        search_text = st.text_input(
+            "Search by customer name, email, suburb or postcode",
+            placeholder="Example: Alex, Richmond or 3121",
+        )
+
+        filter_col1, filter_col2, filter_col3 = st.columns(3)
+
+        with filter_col1:
+            lead_type_filter = st.selectbox(
+                "Lead type",
+                ["All", "Buyer", "Seller"],
+            )
+
+        with filter_col2:
+            status_filter = st.selectbox(
+                "Lead status",
+                ["All", "New", "Contacted", "Qualified", "Closed"],
+            )
+
+        with filter_col3:
+            state_filter = st.selectbox(
+                "Australian state",
+                ["All", "NSW", "VIC", "QLD", "WA", "SA", "TAS", "ACT", "NT"],
+            )
+
+        filtered_leads = []
+
+        for lead in leads:
+            searchable_text = " ".join([
+                str(lead.get("customer_name") or ""),
+                str(lead.get("customer_email") or ""),
+                str(lead.get("suburb") or ""),
+                str(lead.get("postcode") or ""),
+            ]).lower()
+
+            if search_text.strip().lower() not in searchable_text:
+                continue
+
+            if (
+                lead_type_filter != "All"
+                and lead.get("lead_type") != lead_type_filter.lower()
+            ):
+                continue
+
+            if (
+                status_filter != "All"
+                and lead.get("status") != status_filter.lower()
+            ):
+                continue
+
+            if (
+                state_filter != "All"
+                and lead.get("state") != state_filter
+            ):
+                continue
+
+            filtered_leads.append(lead)
+
+        st.caption(
+            f"Showing {len(filtered_leads)} of {len(leads)} customer leads."
+        )
+
+        if filtered_leads:
+            lead_rows = []
+
+            for lead in filtered_leads:
+                lead_rows.append({
+                    "Customer": lead.get("customer_name"),
+                    "Email": lead.get("customer_email"),
+                    "Lead Type": lead.get("lead_type"),
+                    "Suburb": lead.get("suburb"),
+                    "State": lead.get("state"),
+                    "Postcode": lead.get("postcode"),
+                    "Property Type": lead.get("property_type"),
+                    "Status": lead.get("status"),
+                })
+
+            st.dataframe(
+                lead_rows,
+                use_container_width=True,
+                hide_index=True,
+            )
+
+            st.divider()
+            st.subheader("Customer Details")
+
+            lead_options = {
+                f"{lead.get('customer_name')} — "
+                f"{lead.get('suburb')} "
+                f"({lead.get('status')})": lead.get("lead_id")
+                for lead in filtered_leads
+            }
+
+            selected_label = st.selectbox(
+                "Select a customer",
+                list(lead_options.keys()),
+            )
+
+            selected_lead_id = lead_options[selected_label]
+
+            if selected_lead_id:
+                lead_detail_response = get_api_data(
+                    f"/leads/{selected_lead_id}"
+                )
+
+                if lead_detail_response:
+                    lead_detail = lead_detail_response.get("lead", {})
+
+                    detail_col1, detail_col2 = st.columns(2)
+
+                    with detail_col1:
+                        st.markdown("#### Customer information")
+
+                        st.write(
+                            f"**Name:** {lead_detail.get('customer_name')}"
+                        )
+                        st.write(
+                            f"**Email:** {lead_detail.get('customer_email')}"
+                        )
+                        st.write(
+                            f"**Lead type:** {lead_detail.get('lead_type')}"
+                        )
+                        st.write(
+                            f"**Location:** "
+                            f"{lead_detail.get('suburb')}, "
+                            f"{lead_detail.get('state')} "
+                            f"{lead_detail.get('postcode')}"
+                        )
+
+                    with detail_col2:
+                        st.markdown("#### Property requirements")
+
+                        st.write(
+                            f"**Property type:** "
+                            f"{lead_detail.get('property_type') or 'Not specified'}"
+                        )
+                        st.write(
+                            f"**Minimum budget:** "
+                            f"AUD {lead_detail.get('budget_min') or 'Not specified'}"
+                        )
+                        st.write(
+                            f"**Maximum budget:** "
+                            f"AUD {lead_detail.get('budget_max') or 'Not specified'}"
+                        )
+                        st.write(
+                            f"**Timeframe:** "
+                            f"{lead_detail.get('buying_or_selling_timeframe') or 'Not specified'}"
+                        )
+
+                    st.markdown("#### Original customer enquiry")
+
+                    st.info(
+                        lead_detail.get(
+                            "customer_message",
+                            "No enquiry message available.",
+                        )
+                    )
+
+                    st.divider()
+
+                    st.markdown("#### Lead priority")
+
+                    if st.button(
+                        "Calculate priority score",
+                        key=f"score_{selected_lead_id}",
+                    ):
+                        score_response = get_api_data(
+                            f"/leads/{selected_lead_id}/score"
+                        )
+
+                        if score_response:
+                            st.session_state[
+                                f"score_result_{selected_lead_id}"
+                            ] = score_response
+
+                    score_result = st.session_state.get(
+                        f"score_result_{selected_lead_id}"
+                    )
+
+                    if score_result:
+                        score_col1, score_col2 = st.columns(2)
+
+                        score_col1.metric(
+                            "Priority score",
+                            f"{score_result.get('score')}/"
+                            f"{score_result.get('maximum_score')}",
+                        )
+
+                        score_col2.metric(
+                            "Priority",
+                            score_result.get("priority", "").upper(),
+                        )
+
+                        st.write("Reasons:")
+
+                        for reason in score_result.get("reasons", []):
+                            st.write(f"- {reason}")
+
+                        st.caption(score_result.get("disclaimer", ""))
+
+                    st.divider()
+
+                    st.markdown("#### Update lead status")
+
+                    current_status = lead_detail.get("status", "new")
+
+                    status_options = [
+                        "new",
+                        "contacted",
+                        "qualified",
+                        "closed",
+                    ]
+
+                    selected_status = st.selectbox(
+                        "New status",
+                        status_options,
+                        index=status_options.index(current_status),
+                        key=f"status_{selected_lead_id}",
+                    )
+
+                    if st.button(
+                        "Save status update",
+                        key=f"save_status_{selected_lead_id}",
+                        disabled=selected_status == current_status,
+                    ):
+                        update_response = send_api_request(
+                            f"/leads/{selected_lead_id}/status",
+                            "PATCH",
+                            {"status": selected_status},
+                        )
+
+                        if update_response:
+                            st.success(
+                                "Lead status updated and activity recorded."
+                            )
+                            st.rerun()
+
+                    st.divider()
+
+                    st.markdown("#### Property matching")
+
+                    st.write(
+                        "Find available properties using buyer requirements "
+                        "that have been saved after agent confirmation."
+                    )
+
+                    if lead_detail.get("lead_type") == "buyer":
+                        if st.button(
+                            "Find Matching Properties",
+                            key=f"match_{selected_lead_id}",
+                        ):
+                            match_response = send_api_request(
+                                "/properties/match-by-lead",
+                                "POST",
+                                {"lead_id": selected_lead_id},
+                            )
+
+                            if match_response:
+                                st.session_state[
+                                    f"match_result_{selected_lead_id}"
+                                ] = match_response
+
+                        match_result = st.session_state.get(
+                            f"match_result_{selected_lead_id}"
+                        )
+
+                        if match_result:
+                            matches = match_result.get("matches", [])
+
+                            st.write(
+                                f"**Matching properties found:** "
+                                f"{match_result.get('matches_found', 0)}"
+                            )
+
+                            if matches:
+                                for index, prop in enumerate(matches, start=1):
+                                    with st.container(border=True):
+                                        st.markdown(
+                                            f"**Match {index}: "
+                                            f"{prop.get('address')}**"
+                                        )
+
+                                        price = prop.get("price_aud")
+
+                                        if price is not None:
+                                            st.markdown(
+                                                f"**AUD ${price:,.0f}**"
+                                            )
+
+                                        st.write(
+                                            f"{prop.get('suburb')}, "
+                                            f"{prop.get('state')} "
+                                            f"{prop.get('postcode')}"
+                                        )
+
+                                        st.write(
+                                            f"{prop.get('bedrooms')} bedrooms | "
+                                            f"{prop.get('bathrooms')} bathrooms | "
+                                            f"{prop.get('property_type')}"
+                                        )
+
+                                        st.caption(
+                                            f"Inventory status: "
+                                            f"{prop.get('listing_status')}"
+                                        )
+
+                                st.caption(
+                                    "Matches are based on saved, "
+                                    "agent-confirmed requirements and the "
+                                    "local sample property inventory. "
+                                    "Verify current availability before "
+                                    "making representations to customers."
+                                )
+
+                            else:
+                                st.info(
+                                    "No properties currently match the "
+                                    "confirmed buyer requirements."
+                                )
+
+                    else:
+                        st.info(
+                            "Property matching is currently available "
+                            "for buyer leads only."
+                        )
+
+                    st.divider()
+
+                    st.markdown("#### Customer activity history")
+
+                    activity_response = get_api_data(
+                        f"/leads/{selected_lead_id}/activities"
+                    )
+
+                    if activity_response:
+                        activities = activity_response.get("activities", [])
+
+                        st.caption(
+                            f"{len(activities)} recorded activities"
+                        )
+
+                        if activities:
+                            for activity in activities:
+                                with st.container(border=True):
+                                    st.write(
+                                        f"**{activity.get('activity_type')}**"
+                                    )
+                                    st.write(activity.get("description"))
+                                    st.caption(
+                                        activity.get("created_at", "")
+                                    )
+                        else:
+                            st.info("No activity history is available yet.")
+
+        else:
+            st.info("No leads match your search or selected filters.")
+
+    else:
+        st.info("No lead records were returned by the API.")
+
+
+# ============================================================
+# PROPERTIES TAB
+# ============================================================
+
+with tab2:
+    st.subheader("Property Inventory")
+
+    if properties:
+        property_rows = []
+
+        for prop in properties:
+            property_rows.append({
+                "Address": prop.get("address"),
+                "Suburb": prop.get("suburb"),
+                "State": prop.get("state"),
+                "Type": prop.get("property_type"),
+                "Bedrooms": prop.get("bedrooms"),
+                "Bathrooms": prop.get("bathrooms"),
+                "Price (AUD)": prop.get("price_aud"),
+                "Status": prop.get("listing_status"),
+            })
+
+        st.dataframe(
+            property_rows,
+            use_container_width=True,
+            hide_index=True,
+        )
+
+    else:
+        st.info("No property records were returned by the API.")
+
+
+# ============================================================
+# VIEWINGS TAB
+# ============================================================
+
+with tab3:
+    st.subheader("Property Viewing Management")
+
+    viewing_col1, viewing_col2, viewing_col3 = st.columns(3)
+
+    viewing_col1.metric("Total Requests", len(viewings))
+    viewing_col2.metric("Awaiting Review", len(requested_viewings))
+    viewing_col3.metric("Confirmed", len(confirmed_viewings))
+
+    st.divider()
+
+    st.markdown("#### Viewing Requests")
+
+    if viewings:
+        viewing_rows = []
+
+        for viewing in viewings:
+            viewing_rows.append({
+                "Customer": viewing.get("customer_name"),
+                "Email": viewing.get("customer_email"),
+                "Property": viewing.get("address"),
+                "Suburb": viewing.get("suburb"),
+                "Requested Date": viewing.get("requested_date"),
+                "Status": viewing.get("status"),
+            })
+
+        st.dataframe(
+            viewing_rows,
+            use_container_width=True,
+            hide_index=True,
+        )
+
+        st.divider()
+
+        st.markdown("#### Manage a viewing request")
+
+        viewing_options = {
+            (
+                f"{viewing.get('customer_name')} — "
+                f"{viewing.get('address')} — "
+                f"{viewing.get('requested_date')} "
+                f"({viewing.get('status')})"
+            ): viewing.get("viewing_id")
+            for viewing in viewings
+        }
+
+        selected_viewing_label = st.selectbox(
+            "Select a viewing request",
+            list(viewing_options.keys()),
+        )
+
+        selected_viewing_id = viewing_options[selected_viewing_label]
+
+        selected_viewing = next(
+            (
+                viewing for viewing in viewings
+                if viewing.get("viewing_id") == selected_viewing_id
+            ),
+            None,
+        )
+
+        if selected_viewing:
+            with st.container(border=True):
+                st.markdown("#### Viewing details")
+
+                st.write(
+                    f"**Customer:** "
+                    f"{selected_viewing.get('customer_name')}"
+                )
+                st.write(
+                    f"**Email:** "
+                    f"{selected_viewing.get('customer_email')}"
+                )
+                st.write(
+                    f"**Property:** "
+                    f"{selected_viewing.get('address')}"
+                )
+                st.write(
+                    f"**Location:** "
+                    f"{selected_viewing.get('suburb')}, "
+                    f"{selected_viewing.get('state')} "
+                    f"{selected_viewing.get('postcode')}"
+                )
+
+                price = selected_viewing.get("price_aud")
+
+                if price is not None:
+                    st.write(f"**Property price:** AUD ${price:,.0f}")
+
+                st.write(
+                    f"**Requested date and time:** "
+                    f"{selected_viewing.get('requested_date')}"
+                )
+                st.write(
+                    f"**Customer notes:** "
+                    f"{selected_viewing.get('customer_notes') or 'No notes provided.'}"
+                )
+                st.write(
+                    f"**Current status:** "
+                    f"{selected_viewing.get('status')}"
+                )
+
+            st.markdown("#### Update viewing status")
+
+            viewing_status_options = [
+                "requested",
+                "confirmed",
+                "completed",
+                "cancelled",
+            ]
+
+            current_viewing_status = selected_viewing.get(
+                "status",
+                "requested",
+            )
+
+            selected_viewing_status = st.selectbox(
+                "New viewing status",
+                viewing_status_options,
+                index=viewing_status_options.index(
+                    current_viewing_status
+                ),
+                key=f"viewing_status_{selected_viewing_id}",
+            )
+
+            if st.button(
+                "Save Viewing Status",
+                key=f"save_viewing_{selected_viewing_id}",
+                disabled=(
+                    selected_viewing_status == current_viewing_status
+                ),
+            ):
+                viewing_update_response = send_api_request(
+                    f"/viewings/{selected_viewing_id}/status",
+                    "PATCH",
+                    {"status": selected_viewing_status},
+                )
+
+                if viewing_update_response:
+                    st.success(
+                        "Viewing request status updated and history recorded."
+                    )
+                    st.rerun()
+
+            st.divider()
+
+            # Viewing activity history.
+            st.markdown("#### Viewing Activity History")
+
+            if st.button(
+                "Refresh Viewing History",
+                key=f"refresh_viewing_history_{selected_viewing_id}",
+            ):
+                st.session_state[
+                    f"refresh_history_{selected_viewing_id}"
+                ] = True
+
+            history_response = get_api_data(
+                f"/viewings/{selected_viewing_id}/activities"
+            )
+
+            if history_response:
+                activities = history_response.get("activities", [])
+
+                st.caption(
+                    f"{history_response.get('total_activities', 0)} "
+                    "recorded status changes"
+                )
+
+                if activities:
+                    history_rows = []
+
+                    for activity in activities:
+                        history_rows.append({
+                            "Previous Status": activity.get("old_status"),
+                            "New Status": activity.get("new_status"),
+                            "Changed At": activity.get("changed_at"),
+                            "Activity ID": activity.get("activity_id"),
+                        })
+
+                    st.dataframe(
+                        history_rows,
+                        use_container_width=True,
+                        hide_index=True,
+                    )
+
+                    for activity in activities:
+                        with st.container(border=True):
+                            st.write(
+                                f"**{activity.get('old_status')} "
+                                f"→ {activity.get('new_status')}**"
+                            )
+                            st.caption(
+                                f"Changed at: {activity.get('changed_at')}"
+                            )
+                else:
+                    st.info(
+                        "No status changes have been recorded "
+                        "for this viewing request yet."
+                    )
+
+    else:
+        st.info(
+            "There are currently no viewing requests. "
+            "Create one through the API to see it here."
+        )
+
+    st.caption(
+        "Viewing statuses are managed manually by the agent. "
+        "Changing a status does not send customer notifications "
+        "or guarantee an appointment. Activity history records "
+        "status changes but does not identify an authenticated agent."
+    )
+
+
+# ============================================================
+# REPORTS TAB
+# ============================================================
+
+with tab4:
+    st.subheader("Business Overview")
+
+    st.markdown("#### Lead distribution")
+
+    report_col1, report_col2 = st.columns(2)
+
+    report_col1.metric("Buyer enquiries", len(buyer_leads))
+    report_col2.metric("Seller enquiries", len(seller_leads))
+
+    st.divider()
+
+    st.markdown("#### Property inventory")
+
+    report_col3, report_col4 = st.columns(2)
+
+    report_col3.metric("Total properties", len(properties))
+    report_col4.metric("Available properties", len(available_properties))
+
+    sold_properties = [
+        prop for prop in properties
+        if prop.get("listing_status") == "sold"
+    ]
+
+    st.metric("Sold properties", len(sold_properties))
+
+    st.divider()
+
+    st.markdown("#### Viewing activity")
+
+    report_col5, report_col6 = st.columns(2)
+
+    report_col5.metric("Total viewing requests", len(viewings))
+    report_col6.metric("Confirmed viewings", len(confirmed_viewings))
+
+
+# ============================================================
+# FOOTER
+# ============================================================
+
+st.divider()
+
+if (
+    leads_response is not None
+    and properties_response is not None
+    and viewings_response is not None
+):
+    st.success("Connected to the EstateFlow AI API.")
+else:
+    st.warning(
+        "Some dashboard information could not be loaded. "
+        "Check that the FastAPI server is running."
+    )
+
+st.caption(
+    "EstateFlow AI — Australian Edition | "
+    "Local development prototype"
+)

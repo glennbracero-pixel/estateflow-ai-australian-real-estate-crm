@@ -1,0 +1,17 @@
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: estateflow-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: estateflow
+      POSTGRES_USER: estateflow_user
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
+    ports:
+      - "5432:5432"
+    volumes:
+      - estateflow_postgres_data:/var/lib/postgresql/data
+
+volumes:
+  estateflow_postgres_data:
