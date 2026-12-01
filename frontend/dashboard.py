@@ -1019,7 +1019,112 @@ with tab4:
         hide_index=True
     )
 
+    # Data Export Centre
+    st.divider()
 
+    st.markdown("### Data Export Centre")
+
+    st.write(
+        "Download business records for reporting, "
+        "record keeping, and spreadsheet analysis."
+    )
+
+    def build_csv_download(rows, fieldnames):
+        csv_buffer = io.StringIO()
+
+        csv_writer = csv.DictWriter(
+            csv_buffer,
+            fieldnames=fieldnames
+        )
+
+        csv_writer.writeheader()
+        csv_writer.writerows(rows)
+
+        return csv_buffer.getvalue().encode("utf-8-sig")
+
+    export_col1, export_col2, export_col3 = st.columns(3)
+
+    # Lead export
+    export_lead_rows = [
+        {
+            "Customer": lead.get("customer_name"),
+            "Email": lead.get("customer_email"),
+            "Lead Type": lead.get("lead_type"),
+            "Suburb": lead.get("suburb"),
+            "State": lead.get("state"),
+            "Postcode": lead.get("postcode"),
+            "Property Type": lead.get("property_type"),
+            "Status": lead.get("status"),
+        }
+        for lead in leads
+    ]
+
+    lead_fields = [
+        "Customer", "Email", "Lead Type", "Suburb",
+        "State", "Postcode", "Property Type", "Status"
+    ]
+
+    export_col1.download_button(
+        label="Download All Leads",
+        data=build_csv_download(export_lead_rows, lead_fields),
+        file_name="estateflow_all_leads.csv",
+        mime="text/csv",
+        use_container_width=True,
+    )
+
+    # Property export
+    export_property_rows = [
+        {
+            "Address": prop.get("address"),
+            "Suburb": prop.get("suburb"),
+            "State": prop.get("state"),
+            "Type": prop.get("property_type"),
+            "Bedrooms": prop.get("bedrooms"),
+            "Bathrooms": prop.get("bathrooms"),
+            "Price (AUD)": prop.get("price_aud"),
+            "Status": prop.get("listing_status"),
+        }
+        for prop in properties
+    ]
+
+    property_fields = [
+        "Address", "Suburb", "State", "Type",
+        "Bedrooms", "Bathrooms", "Price (AUD)", "Status"
+    ]
+
+    export_col2.download_button(
+        label="Download All Properties",
+        data=build_csv_download(export_property_rows, property_fields),
+        file_name="estateflow_all_properties.csv",
+        mime="text/csv",
+        use_container_width=True,
+    )
+
+    # Viewing export
+    export_viewing_rows = [
+        {
+            "Customer": viewing.get("customer_name"),
+            "Email": viewing.get("customer_email"),
+            "Property": viewing.get("address"),
+            "Suburb": viewing.get("suburb"),
+            "Requested Date": viewing.get("requested_date"),
+            "Status": viewing.get("status"),
+        }
+        for viewing in viewings
+    ]
+
+    viewing_fields = [
+        "Customer", "Email", "Property",
+        "Suburb", "Requested Date", "Status"
+    ]
+
+    export_col3.download_button(
+        label="Download All Viewings",
+        data=build_csv_download(export_viewing_rows, viewing_fields),
+        file_name="estateflow_all_viewings.csv",
+        mime="text/csv",
+        use_container_width=True,
+    )
 
 # ============================================================
 # FOOTER
