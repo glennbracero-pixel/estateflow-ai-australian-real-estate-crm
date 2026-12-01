@@ -837,6 +837,28 @@ with tab4:
         y_label="Number of leads",
     )
 
+    st.markdown("#### Lead status summary")
+
+    lead_status_summary = []
+
+    for status, count in lead_status_counts.items():
+        percentage = (
+            count / len(leads) * 100
+            if leads else 0
+        )
+
+        lead_status_summary.append({
+            "Lead status": status.title(),
+            "Number of leads": count,
+            "Percentage": f"{percentage:.1f}%"
+        })
+
+    st.dataframe(
+        lead_status_summary,
+        use_container_width=True,
+        hide_index=True
+    )
+
     # Property inventory
     st.divider()
 
