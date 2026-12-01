@@ -589,6 +589,24 @@ with tab2:
             hide_index=True,
         )
 
+        # Export property inventory to CSV
+        property_csv_buffer = io.StringIO()
+
+        property_csv_writer = csv.DictWriter(
+            property_csv_buffer,
+            fieldnames=property_rows[0].keys()
+        )
+
+        property_csv_writer.writeheader()
+        property_csv_writer.writerows(property_rows)
+
+        st.download_button(
+            label="Download Property Inventory (CSV)",
+            data=property_csv_buffer.getvalue().encode("utf-8-sig"),
+            file_name="estateflow_property_inventory.csv",
+            mime="text/csv",
+        )
+
     else:
         st.info("No property records were returned by the API.")
 
