@@ -211,11 +211,53 @@ seller_leads = [
     if lead.get("lead_type") == "seller"
 ]
 
-qualified_or_closed_leads = sum(
+new_leads_count = sum(
     1 for lead in leads
-    if lead.get("status") in ["qualified", "closed"]
+    if lead.get("status") == "new"
 )
 
+contacted_leads_count = sum(
+    1 for lead in leads
+    if lead.get("status") == "contacted"
+)
+
+qualified_leads_count = sum(
+    1 for lead in leads
+    if lead.get("status") == "qualified"
+)
+
+closed_leads_count = sum(
+    1 for lead in leads
+    if lead.get("status") == "closed"
+)
+
+qualified_or_closed_leads = (
+    qualified_leads_count + closed_leads_count
+)
+
+st.markdown("#### Lead pipeline performance")
+
+pipeline_col1, pipeline_col2, pipeline_col3, pipeline_col4 = st.columns(4)
+
+pipeline_col1.metric(
+    "Awaiting contact",
+    new_leads_count
+)
+
+pipeline_col2.metric(
+    "Contacted",
+    contacted_leads_count
+)
+
+pipeline_col3.metric(
+    "Qualified",
+    qualified_leads_count
+)
+
+pipeline_col4.metric(
+    "Closed",
+    closed_leads_count
+)
 lead_conversion_rate = (
     qualified_or_closed_leads / len(leads) * 100
     if leads else 0
