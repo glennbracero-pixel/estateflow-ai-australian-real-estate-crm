@@ -288,9 +288,9 @@ Use synthetic data for public demonstrations.
 
 ---
 
-**Project:** EstateFlow AI Ã¢â‚¬â€ Australian Edition  
+**Project:** EstateFlow AI - Australian Edition  
 **Developer:** Glenn Bracero  
-**Repository:** [GitHub Ã¢â‚¬â€ EstateFlow AI](https://github.com/glennbracero-pixel/estateflow-ai-australian-real-estate-crm)  
+**Repository:** [GitHub - EstateFlow AI](https://github.com/glennbracero-pixel/estateflow-ai-australian-real-estate-crm)  
 **Status:** Local development prototype
 
 
