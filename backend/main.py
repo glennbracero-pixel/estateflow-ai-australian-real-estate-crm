@@ -1,12 +1,13 @@
-
+import psycopg
 from uuid import UUID, uuid4
 from backend.agents import (
+    create_agent,
+    update_lead_agent_assignment,
     get_agent_by_id,
     fetch_agents,
     fetch_leads_by_agent,
     get_agent_lead_statistics,
 )
-
 from fastapi import FastAPI, status, HTTPException, Query
 from fastapi.encoders import jsonable_encoder
 from pydantic import ValidationError
@@ -25,7 +26,12 @@ from backend.viewings import (
     get_agent_viewing_statistics,
 )
 
-from backend.schemas import LeadCreate, LeadStatusUpdate
+from backend.schemas import (
+    LeadCreate,
+    LeadStatusUpdate,
+    AgentCreate,
+    LeadAgentAssignmentUpdate,
+)
 
 from backend.property_schemas import (
     PropertyCreate,
@@ -154,7 +160,48 @@ def create_lead(lead: LeadCreate):
             detail="Unable to save the lead to the database.",
         )
 
+@app.patch("/leads/{lead_id}/assignment")
+def update_lead_assignment(
+    lead_id: UUID,
+    request: LeadAgentAssignmentUpdate,
+):
+    """Assign, reassign, or unassign an existing customer lead."""
 
+    lead = get_lead_by_id(lead_id)
+
+    if lead is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Lead not found.",
+        )
+
+    if request.assigned_agent_id is not None:
+        agent = get_agent_by_id(request.assigned_agent_id)
+
+        if agent is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Agent not found.",
+            )
+
+        if not agent["is_active"]:
+            raise HTTPException(
+                status_code=409,
+                detail="Cannot assign a lead to an inactive agent.",
+            )
+
+    updated = update_lead_agent_assignment(
+        lead_id,
+        request.assigned_agent_id,
+    )
+
+    if updated is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Lead not found.",
+        )
+
+    return jsonable_encoder(get_lead_by_id(lead_id))
 @app.get("/agents")
 def list_agents():
     """Return all registered agents."""
@@ -165,7 +212,24 @@ def list_agents():
         "total_agents": len(agents),
         "agents": jsonable_encoder(agents),
     }
+@app.post("/agents", status_code=status.HTTP_201_CREATED)
+def register_agent(request: AgentCreate):
+    """Register a new real estate agent."""
 
+    try:
+        agent_id = create_agent(
+            request.agent_name.strip(),
+            str(request.agent_email).lower(),
+        )
+
+        agent = get_agent_by_id(agent_id)
+        return jsonable_encoder(agent)
+
+    except psycopg.errors.UniqueViolation:
+        raise HTTPException(
+            status_code=409,
+            detail="An agent with this email already exists.",
+        )
 
 @app.get("/agents/{agent_id}/statistics")
 def get_agent_statistics(agent_id: UUID):

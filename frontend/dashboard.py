@@ -90,11 +90,30 @@ def send_api_request(endpoint, method, payload):
 
     except urllib.error.HTTPError as error:
         try:
-            details = error.read().decode("utf-8")
+            details = json.loads(error.read().decode("utf-8"))
+            detail_message = details.get(
+                "detail",
+                "An unexpected error occurred.",
+            )
         except Exception:
-            details = str(error)
+            detail_message = "An unexpected error occurred."
 
-        st.error(f"API request failed: HTTP {error.code}: {details}")
+        if error.code == 409:
+            st.warning("This agent email is already registered.")
+
+        elif error.code == 404:
+            st.error("The requested record could not be found.")
+
+        elif error.code == 422:
+            st.error(
+                f"Please check your submitted information: {detail_message}"
+            )
+
+        else:
+            st.error(
+                f"API request failed (HTTP {error.code}): {detail_message}"
+            )
+
         return None
 
     except (urllib.error.URLError, TimeoutError):
@@ -188,6 +207,8 @@ with st.sidebar:
     st.caption("Australian Real Estate CRM")
 
 leads = leads_response.get("leads", []) if leads_response else []
+
+agents = agents_response.get("agents", []) if agents_response else []
 
 properties = (
     properties_response.get("properties", [])
@@ -317,7 +338,99 @@ tab1, tab2, tab3, tab4, tab5 = st.tabs(
 with tab1:
     st.subheader("Customer Leads")
 
+    with st.expander("Assign or reassign a customer lead"):
+        active_agents = [
+            agent for agent in agents
+            if agent.get("is_active", True)
+        ]
+
+        if not leads:
+            st.info("There are no customer leads to assign.")
+
+        elif not active_agents:
+            st.info("Register an active agent before assigning leads.")
+
+        else:
+            lead_options = {}
+
+            for lead in leads:
+                lead_id = lead.get("lead_id")
+                label = (
+                    f"{lead.get('customer_name')} — "
+                    f"{lead.get('suburb')} "
+                    f"({str(lead_id)[-8:]})"
+                )
+                lead_options[label] = lead
+
+            agent_options = {"Unassigned": None}
+
+            for agent in active_agents:
+                label = (
+                    f"{agent.get('agent_name')} — "
+                    f"{agent.get('agent_email')}"
+                )
+                agent_options[label] = str(agent.get("agent_id"))
+
+            with st.form("lead_assignment_form"):
+                selected_lead_label = st.selectbox(
+                    "Select customer",
+                    list(lead_options.keys()),
+                )
+
+                selected_lead = lead_options[selected_lead_label]
+                current_agent_id = selected_lead.get(
+                    "assigned_agent_id"
+                )
+
+                agent_labels = list(agent_options.keys())
+
+                current_agent_label = next(
+                    (
+                        label for label, agent_id in agent_options.items()
+                        if agent_id is not None
+                        and str(agent_id) == str(current_agent_id)
+                    ),
+                    "Unassigned",
+                )
+
+                selected_agent_label = st.selectbox(
+                    "Assign to agent",
+                    agent_labels,
+                    index=agent_labels.index(current_agent_label),
+                )
+
+                save_assignment = st.form_submit_button(
+                    "Save Agent Assignment",
+                    use_container_width=True,
+                )
+
+            if save_assignment:
+                assignment_response = send_api_request(
+                    f"/leads/{selected_lead['lead_id']}/assignment",
+                    "PATCH",
+                    {
+                        "assigned_agent_id": agent_options[
+                            selected_agent_label
+                        ]
+                    },
+                )
+
+                if assignment_response is not None:
+                    st.session_state["assignment_success_message"] = (
+                        "Customer lead assignment updated successfully!"
+                    )
+                    st.rerun()
+
+    assignment_message = st.session_state.pop(
+        "assignment_success_message",
+        None,
+    )
+
+    if assignment_message:
+        st.success(assignment_message)
+
     if leads:
+
         st.markdown("#### Find a customer")
 
         search_text = st.text_input(
@@ -1452,6 +1565,48 @@ with tab4:
 # ============================================================
 
 with tab5:
+    st.subheader("Agent Management")
+
+    with st.expander("➕ Register a New Agent", expanded=False):
+        with st.form("register_agent_form"):
+            new_agent_name = st.text_input(
+                "Agent Name",
+                placeholder="e.g. James Wilson",
+            )
+
+            new_agent_email = st.text_input(
+                "Agent Email",
+                placeholder="e.g. james.wilson@example.com",
+            )
+
+            register_agent_button = st.form_submit_button(
+                "Register Agent",
+                use_container_width=True,
+            )
+
+        if register_agent_button:
+            if not new_agent_name.strip() or not new_agent_email.strip():
+                st.warning("Please enter both the agent name and email.")
+
+            else:
+                registration_result = send_api_request(
+                    "/agents",
+                    "POST",
+                    {
+                        "agent_name": new_agent_name.strip(),
+                        "agent_email": new_agent_email.strip(),
+                    },
+                )
+
+                if registration_result is not None:
+                    st.success(
+                        f"Agent {registration_result['agent_name']} "
+                        "registered successfully!"
+                    )
+                    st.rerun()
+
+    st.divider()
+
     st.subheader("Agent Productivity")
     st.caption(
         "Monitor agent lead performance and viewing appointment activity."

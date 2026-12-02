@@ -103,7 +103,30 @@ def add_agent_assignment_to_leads():
 
     finally:
         connection.close()
+def update_lead_agent_assignment(lead_id, agent_id):
+    """Assign or reassign an existing lead to an agent."""
 
+    connection = get_connection()
+
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                UPDATE leads
+                SET assigned_agent_id = %s
+                WHERE lead_id = %s
+                RETURNING lead_id, assigned_agent_id;
+                """,
+                (agent_id, lead_id),
+            )
+
+            result = cursor.fetchone()
+
+        connection.commit()
+        return result
+
+    finally:
+        connection.close()
 
 def get_agent_by_id(agent_id):
     """Retrieve one agent by ID."""

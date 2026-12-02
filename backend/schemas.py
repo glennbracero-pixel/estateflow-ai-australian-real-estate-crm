@@ -87,7 +87,10 @@ class LeadCreate(BaseModel):
 
         return self
 
-
-
 class LeadStatusUpdate(BaseModel):
     status: LeadStatus
+class AgentCreate(BaseModel):
+    agent_name: str = Field(min_length=2, max_length=100)
+    agent_email: EmailStr
+class LeadAgentAssignmentUpdate(BaseModel):
+    assigned_agent_id: Optional[UUID]
