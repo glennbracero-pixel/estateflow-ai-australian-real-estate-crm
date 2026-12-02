@@ -1,5 +1,11 @@
 
 from uuid import UUID, uuid4
+from backend.agents import (
+    get_agent_by_id,
+    fetch_agents,
+    fetch_leads_by_agent,
+    get_agent_lead_statistics,
+)
 
 from fastapi import FastAPI, status, HTTPException, Query
 from fastapi.encoders import jsonable_encoder
@@ -16,6 +22,7 @@ from backend.viewings import (
     get_viewing_requests,
     get_viewing_request_by_id,
     update_viewing_status_with_activity,
+    get_agent_viewing_statistics,
 )
 
 from backend.schemas import LeadCreate, LeadStatusUpdate
@@ -102,6 +109,23 @@ def health_check():
 
 @app.post("/leads", status_code=status.HTTP_201_CREATED)
 def create_lead(lead: LeadCreate):
+
+    # Validate the selected agent before saving the lead.
+    if lead.assigned_agent_id is not None:
+        agent = get_agent_by_id(lead.assigned_agent_id)
+
+        if agent is None:
+            raise HTTPException(
+                status_code=404,
+                detail="The selected agent does not exist.",
+            )
+
+        if not agent["is_active"]:
+            raise HTTPException(
+                status_code=409,
+                detail="The selected agent is inactive.",
+            )
+
     new_lead = {
         "lead_id": uuid4(),
         **lead.model_dump(),
@@ -129,6 +153,80 @@ def create_lead(lead: LeadCreate):
             status_code=500,
             detail="Unable to save the lead to the database.",
         )
+
+
+@app.get("/agents")
+def list_agents():
+    """Return all registered agents."""
+
+    agents = fetch_agents()
+
+    return {
+        "total_agents": len(agents),
+        "agents": jsonable_encoder(agents),
+    }
+
+
+@app.get("/agents/{agent_id}/statistics")
+def get_agent_statistics(agent_id: UUID):
+    """Return lead productivity statistics for one agent."""
+
+    agent = get_agent_by_id(agent_id)
+
+    if agent is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Agent not found.",
+        )
+
+    statistics = get_agent_lead_statistics(agent_id)
+
+    return {
+        "agent": jsonable_encoder(agent),
+        "statistics": jsonable_encoder(statistics),
+    }
+
+
+@app.get("/agents/{agent_id}/viewing-statistics")
+def get_agent_viewing_performance(agent_id: UUID):
+    """Return viewing appointment statistics for one agent."""
+
+    agent = get_agent_by_id(agent_id)
+
+    if agent is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Agent not found.",
+        )
+
+    statistics = get_agent_viewing_statistics(agent_id)
+
+    return {
+        "agent": jsonable_encoder(agent),
+        "statistics": jsonable_encoder(statistics),
+    }
+
+
+@app.get("/agents/{agent_id}/productivity")
+def get_agent_productivity_report(agent_id: UUID):
+    """Return combined lead and viewing productivity for one agent."""
+
+    agent = get_agent_by_id(agent_id)
+
+    if agent is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Agent not found.",
+        )
+
+    lead_statistics = get_agent_lead_statistics(agent_id)
+    viewing_statistics = get_agent_viewing_statistics(agent_id)
+
+    return {
+        "agent": jsonable_encoder(agent),
+        "lead_statistics": jsonable_encoder(lead_statistics),
+        "viewing_statistics": jsonable_encoder(viewing_statistics),
+    }
 
 
 @app.post("/leads/extract-requirements")

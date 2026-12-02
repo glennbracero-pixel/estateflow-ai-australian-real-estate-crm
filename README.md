@@ -199,6 +199,7 @@ ollama pull qwen3.5:4b
 
 The AI extraction component communicates with the local Ollama service.
 
+
 ## Automated Testing
 
 The project uses pytest for automated testing.
@@ -209,7 +210,7 @@ Run the test suite:
 python -m pytest -v
 ```
 
-The documented test suite contains 22 passing tests covering:
+The current automated test suite contains **22 passing tests** covering:
 
 - Activity logging
 - Lead scoring
@@ -219,7 +220,21 @@ The documented test suite contains 22 passing tests covering:
 - Repeated status updates
 - Missing viewing records
 
+### Manual API Verification
+
+The following agent productivity endpoints have also been manually verified using FastAPI Swagger documentation:
+
+- `GET /agents`
+- `GET /agents/{agent_id}/statistics`
+- `GET /agents/{agent_id}/viewing-statistics`
+- `GET /agents/{agent_id}/productivity`
+
+These endpoints return agent information, lead pipeline statistics, viewing appointment statistics, and viewing confirmation rates.
+
 Some service tests use simulated database connections. These tests do not replace full integration testing against a dedicated PostgreSQL test database.
+
+The agent productivity endpoints have not yet been added to the automated pytest suite.
+
 
 ## Safety and Human Oversight
 

@@ -389,3 +389,59 @@ def update_viewing_status_with_activity(viewing_id, new_status):
 
     finally:
         connection.close()
+
+
+def get_agent_viewing_statistics(agent_id):
+    """Calculate viewing appointment statistics for one agent."""
+
+    connection = get_connection()
+
+    try:
+        with connection.cursor(row_factory=dict_row) as cursor:
+            cursor.execute(
+                """
+                SELECT
+                    COUNT(*) AS total_viewings,
+
+                    COUNT(*) FILTER (
+                        WHERE v.status = 'requested'
+                    ) AS requested_viewings,
+
+                    COUNT(*) FILTER (
+                        WHERE v.status = 'confirmed'
+                    ) AS confirmed_viewings,
+
+                    COUNT(*) FILTER (
+                        WHERE v.status = 'completed'
+                    ) AS completed_viewings,
+
+                    COUNT(*) FILTER (
+                        WHERE v.status = 'cancelled'
+                    ) AS cancelled_viewings,
+
+                    COUNT(*) FILTER (
+                        WHERE v.status IN ('confirmed', 'completed')
+                    ) AS accepted_viewings
+
+                FROM viewing_requests v
+                JOIN leads l ON v.lead_id = l.lead_id
+                WHERE l.assigned_agent_id = %s;
+                """,
+                (agent_id,),
+            )
+
+            statistics = cursor.fetchone()
+
+            total = statistics["total_viewings"]
+            accepted = statistics["accepted_viewings"]
+
+            statistics["confirmation_rate"] = (
+                round((accepted / total) * 100, 2)
+                if total > 0
+                else 0.0
+            )
+
+            return statistics
+
+    finally:
+        connection.close()

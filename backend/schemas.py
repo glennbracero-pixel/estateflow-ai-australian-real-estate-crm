@@ -1,4 +1,6 @@
 
+from uuid import UUID
+
 from typing import Literal, Optional
 
 from pydantic import BaseModel, EmailStr, Field, model_validator
@@ -38,6 +40,8 @@ class LeadCreate(BaseModel):
         default=None,
         max_length=100,
     )
+
+    assigned_agent_id: Optional[UUID] = None
 
     @model_validator(mode="after")
     def check_budget_range(self):
@@ -82,6 +86,7 @@ class LeadCreate(BaseModel):
             )
 
         return self
+
 
 
 class LeadStatusUpdate(BaseModel):

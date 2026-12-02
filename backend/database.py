@@ -54,6 +54,10 @@ def create_tables():
 
 
 def insert_lead(lead_data):
+    # Preserve compatibility with submissions that have no agent assigned.
+    lead_data = dict(lead_data)
+    lead_data.setdefault("assigned_agent_id", None)
+
     connection = get_connection()
 
     try:
@@ -73,7 +77,8 @@ def insert_lead(lead_data):
                     budget_max,
                     buying_or_selling_timeframe,
                     customer_message,
-                    status
+                    status,
+                    assigned_agent_id
                 )
                 VALUES (
                     %(lead_id)s,
@@ -88,7 +93,8 @@ def insert_lead(lead_data):
                     %(budget_max)s,
                     %(buying_or_selling_timeframe)s,
                     %(customer_message)s,
-                    %(status)s
+                    %(status)s,
+                    %(assigned_agent_id)s
                 )
                 RETURNING *;
                 """,
@@ -102,6 +108,7 @@ def insert_lead(lead_data):
 
     finally:
         connection.close()
+
 
 
 def fetch_leads():
