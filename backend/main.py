@@ -73,9 +73,25 @@ from backend.database import (
 )
 
 from backend.lead_scoring import calculate_lead_score
-from backend.activity_log import get_lead_activities
-from backend.property_activity_log import get_property_activities
 
+from backend.activity_log import (
+    get_lead_activities,
+    log_activity,
+)
+
+from backend.follow_ups import (
+    create_follow_up,
+    fetch_follow_ups,
+    get_follow_up_by_id,
+    update_follow_up_status,
+)
+
+from backend.follow_up_schemas import (
+    FollowUpCreate,
+    FollowUpStatusUpdate,
+)
+
+from backend.property_activity_log import get_property_activities
 
 app = FastAPI(
     title="EstateFlow AI",
@@ -634,6 +650,144 @@ def get_lead_activity_history(lead_id: UUID):
         raise HTTPException(
             status_code=500,
             detail="Unable to retrieve lead activity history.",
+        )
+
+
+@app.post("/follow-ups", status_code=status.HTTP_201_CREATED)
+def schedule_follow_up(follow_up: FollowUpCreate):
+    try:
+        lead = get_lead_by_id(follow_up.lead_id)
+
+        if lead is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Lead not found.",
+            )
+
+        saved_follow_up = create_follow_up(
+            lead_id=follow_up.lead_id,
+            scheduled_for=follow_up.scheduled_for,
+            notes=follow_up.notes,
+        )
+
+        log_activity(
+            follow_up.lead_id,
+            "follow_up_scheduled",
+            (
+                "Customer follow-up scheduled for "
+                f"{follow_up.scheduled_for.isoformat()}."
+            ),
+        )
+
+        return jsonable_encoder({
+            "message": "Follow-up scheduled successfully.",
+            "follow_up": saved_follow_up,
+        })
+
+    except HTTPException:
+        raise
+
+    except Exception as error:
+        print("CREATE FOLLOW-UP ERROR:", repr(error))
+
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to schedule the follow-up.",
+        )
+
+@app.get("/follow-ups")
+def list_follow_ups(
+    follow_up_status: str | None = Query(default=None, alias="status"),
+    lead_id: UUID | None = Query(default=None),
+):
+    try:
+        allowed_statuses = {
+            "pending",
+            "completed",
+            "cancelled",
+        }
+
+        if (
+            follow_up_status is not None
+            and follow_up_status not in allowed_statuses
+        ):
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid follow-up status.",
+            )
+
+        follow_ups = fetch_follow_ups(
+            status=follow_up_status,
+            lead_id=lead_id,
+        )
+
+        return jsonable_encoder({
+            "message": "Follow-ups retrieved successfully.",
+            "total_follow_ups": len(follow_ups),
+            "follow_ups": follow_ups,
+        })
+
+    except HTTPException:
+        raise
+
+    except Exception as error:
+        print("GET FOLLOW-UPS ERROR:", repr(error))
+
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to retrieve follow-ups.",
+        )
+
+@app.patch("/follow-ups/{follow_up_id}/status")
+def change_follow_up_status(
+    follow_up_id: UUID,
+    status_update: FollowUpStatusUpdate,
+):
+    try:
+        follow_up = get_follow_up_by_id(follow_up_id)
+
+        if follow_up is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Follow-up not found.",
+            )
+
+        updated_follow_up = update_follow_up_status(
+            follow_up_id,
+            status_update.status,
+        )
+
+        if updated_follow_up["status"] != follow_up["status"]:
+            log_activity(
+                follow_up["lead_id"],
+                "follow_up_status_updated",
+                (
+                    "Follow-up status changed from "
+                    f"{follow_up['status']} to "
+                    f"{updated_follow_up['status']}."
+                ),
+            )
+
+        return jsonable_encoder({
+            "message": "Follow-up status updated successfully.",
+            "follow_up": updated_follow_up,
+        })
+
+    except HTTPException:
+        raise
+
+    except ValueError as error:
+        raise HTTPException(
+            status_code=409,
+            detail=str(error),
+        )
+
+    except Exception as error:
+        print("UPDATE FOLLOW-UP STATUS ERROR:", repr(error))
+
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to update follow-up status.",
         )
 
 

@@ -182,6 +182,7 @@ leads_response = get_api_data("/leads")
 properties_response = get_api_data("/properties")
 viewings_response = get_api_data("/viewings")
 agents_response = get_api_data("/agents")
+follow_ups_response = get_api_data("/follow-ups")
 
 
 # Sidebar
@@ -222,6 +223,11 @@ viewings = (
     else []
 )
 
+follow_ups = (
+    follow_ups_response.get("follow_ups", [])
+    if follow_ups_response
+    else []
+)
 
 buyer_leads = [
     lead for lead in leads
@@ -319,13 +325,14 @@ col5.metric("Viewing Requests", len(viewings))
 st.divider()
 
 
-tab1, tab2, tab3, tab4, tab5 = st.tabs(
+tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs(
     [
-        "👥 Lead Management",
-        "🏡 Property Inventory",
-        "📅 Viewing Appointments",
-        "📊 Business Reports",
-        "🧑‍💼 Agent Productivity",
+        "Lead Management",
+        "Property Inventory",
+        "Viewing Appointments",
+        "Business Reports",
+        "Agent Productivity",
+        "Follow-Up Management",
     ]
 )
 
@@ -1779,6 +1786,224 @@ with tab5:
             "Unable to retrieve agent information. "
             "Check that the FastAPI server is running."
         )
+
+
+
+# ============================================================
+# FOLLOW-UP MANAGEMENT TAB
+# ============================================================
+
+with tab6:
+    st.subheader("Customer Follow-Up Management")
+
+    st.caption(
+        "Schedule, review, and manage customer follow-ups."
+    )
+
+    # --------------------------------------------------------
+    # SCHEDULE A NEW FOLLOW-UP
+    # --------------------------------------------------------
+
+    st.markdown("### Schedule a New Follow-Up")
+
+    if not leads:
+        st.info(
+            "Add a customer lead before scheduling a follow-up."
+        )
+
+    else:
+        lead_options = {
+            (
+                f"{lead.get('customer_name', 'Unknown customer')} — "
+                f"{lead.get('suburb', 'N/A')}, "
+                f"{lead.get('state', 'N/A')} "
+                f"({str(lead.get('lead_id'))[-8:]})"
+            ): lead.get("lead_id")
+            for lead in leads
+        }
+
+        with st.form("schedule_follow_up_form"):
+            selected_lead_label = st.selectbox(
+                "Select customer",
+                list(lead_options.keys()),
+            )
+
+            melbourne_zone = ZoneInfo("Australia/Melbourne")
+            today_melbourne = datetime.now(
+                melbourne_zone
+            ).date()
+
+            selected_date = st.date_input(
+                "Follow-up date (Melbourne time)",
+                value=today_melbourne,
+                min_value=today_melbourne,
+            )
+
+            selected_time = st.time_input(
+                "Follow-up time (Melbourne time)",
+                value=datetime.strptime(
+                    "10:00",
+                    "%H:%M",
+                ).time(),
+            )
+
+            follow_up_notes = st.text_area(
+                "Follow-up notes",
+                placeholder=(
+                    "Example: Contact the customer about "
+                    "their property requirements."
+                ),
+                max_chars=1000,
+            )
+
+            submit_follow_up = st.form_submit_button(
+                "Schedule Follow-Up",
+                type="primary",
+            )
+
+            if submit_follow_up:
+                scheduled_datetime = datetime.combine(
+                    selected_date,
+                    selected_time,
+                ).replace(tzinfo=melbourne_zone)
+
+                if scheduled_datetime <= datetime.now(melbourne_zone):
+                    st.error(
+                        "Please select a future date and time."
+                    )
+
+                else:
+                    response = send_api_request(
+                        "/follow-ups",
+                        "POST",
+                        {
+                            "lead_id": lead_options[
+                                selected_lead_label
+                            ],
+                            "scheduled_for": scheduled_datetime.isoformat(),
+                            "notes": follow_up_notes.strip() or None,
+                        },
+                    )
+
+                    if response:
+                        st.session_state[
+                            "follow_up_create_message"
+                        ] = (
+                            "New customer follow-up scheduled successfully."
+                        )
+                        st.rerun()
+
+    creation_message = st.session_state.pop(
+        "follow_up_create_message",
+        None,
+    )
+
+    if creation_message:
+        st.success(creation_message)
+
+    update_message = st.session_state.pop(
+        "follow_up_update_message",
+        None,
+    )
+
+    if update_message:
+        st.success(update_message)
+
+    # --------------------------------------------------------
+    # VIEW AND FILTER EXISTING FOLLOW-UPS
+    # --------------------------------------------------------
+
+    st.divider()
+
+    st.markdown("### Scheduled Follow-Ups")
+
+    filter_col1, filter_col2 = st.columns([2, 1])
+
+    with filter_col1:
+        follow_up_filter = st.selectbox(
+            "Filter by follow-up status",
+            ["All", "Pending", "Completed", "Cancelled"],
+            key="follow_up_status_filter",
+        )
+
+    with filter_col2:
+        st.metric("Total Follow-Ups", len(follow_ups))
+
+    if follow_up_filter == "All":
+        filtered_follow_ups = follow_ups
+    else:
+        filtered_follow_ups = [
+            item for item in follow_ups
+            if item.get("status") == follow_up_filter.lower()
+        ]
+
+    st.divider()
+
+    if not filtered_follow_ups:
+        st.info("No follow-ups match the selected filter.")
+
+    else:
+        for follow_up in filtered_follow_ups:
+            with st.container(border=True):
+                customer_name = follow_up.get(
+                    "customer_name",
+                    "Unknown customer",
+                )
+
+                scheduled_time = format_melbourne_datetime(
+                    follow_up.get("scheduled_for")
+                )
+
+                current_status = follow_up.get(
+                    "status",
+                    "unknown",
+                )
+
+                st.markdown(f"**{customer_name}**")
+                st.write(f"Scheduled: {scheduled_time}")
+                st.write(
+                    f"Location: {follow_up.get('suburb', 'N/A')}, "
+                    f"{follow_up.get('state', 'N/A')}"
+                )
+                st.write(f"Status: **{current_status.title()}**")
+
+                notes = follow_up.get("notes")
+                if notes:
+                    st.write(f"Notes: {notes}")
+
+                if current_status == "pending":
+                    new_status = st.selectbox(
+                        "Update follow-up status",
+                        ["pending", "completed", "cancelled"],
+                        index=0,
+                        key=f"follow_up_status_{follow_up['follow_up_id']}",
+                    )
+
+                    if st.button(
+                        "Save Status",
+                        key=f"save_follow_up_{follow_up['follow_up_id']}",
+                    ):
+                        if new_status == current_status:
+                            st.info("The follow-up is already pending.")
+                        else:
+                            response = send_api_request(
+                                f"/follow-ups/{follow_up['follow_up_id']}/status",
+                                "PATCH",
+                                {"status": new_status},
+                            )
+
+                            if response:
+                                st.session_state[
+                                    "follow_up_update_message"
+                                ] = (
+                                    "Follow-up status updated successfully."
+                                )
+                                st.rerun()
+
+                else:
+                    st.caption(
+                        "This follow-up is closed and cannot be reopened."
+                    )
 
 # ============================================================
 # FOOTER
