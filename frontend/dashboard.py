@@ -162,6 +162,7 @@ st.divider()
 leads_response = get_api_data("/leads")
 properties_response = get_api_data("/properties")
 viewings_response = get_api_data("/viewings")
+agents_response = get_api_data("/agents")
 
 
 # Sidebar
@@ -297,14 +298,16 @@ col5.metric("Viewing Requests", len(viewings))
 st.divider()
 
 
-tab1, tab2, tab3, tab4 = st.tabs(
+tab1, tab2, tab3, tab4, tab5 = st.tabs(
     [
         "👥 Lead Management",
         "🏡 Property Inventory",
         "📅 Viewing Appointments",
         "📊 Business Reports",
+        "🧑‍💼 Agent Productivity",
     ]
 )
+
 
 
 # ============================================================
@@ -1442,6 +1445,184 @@ with tab4:
             file_name="estateflow_all_viewings.csv",
             mime="text/csv",
             key="export_all_viewings",
+        )
+
+# ============================================================
+# AGENT PRODUCTIVITY
+# ============================================================
+
+with tab5:
+    st.subheader("Agent Productivity")
+    st.caption(
+        "Monitor agent lead performance and viewing appointment activity."
+    )
+
+    if agents_response is not None:
+        agents = agents_response.get("agents", [])
+
+        if agents:
+            st.success(f"{len(agents)} registered agent(s) found.")
+
+            agent_options = {
+                f"{agent['agent_name']} ({agent['agent_email']})":
+                agent["agent_id"]
+                for agent in agents
+            }
+
+            selected_agent = st.selectbox(
+                "Select an agent",
+                list(agent_options.keys()),
+                key="selected_productivity_agent",
+            )
+
+            selected_agent_id = agent_options[selected_agent]
+
+            productivity_response = get_api_data(
+                f"/agents/{selected_agent_id}/productivity"
+            )
+
+            if productivity_response is None:
+                st.error("Unable to retrieve this agent's productivity report.")
+
+            else:
+                lead_stats = productivity_response.get("lead_statistics", {})
+                viewing_stats = productivity_response.get("viewing_statistics", {})
+
+                st.divider()
+                st.markdown("### Agent Performance Overview")
+
+                metric1, metric2, metric3, metric4 = st.columns(4)
+
+                metric1.metric(
+                    "Total Leads",
+                    lead_stats.get("total_leads", 0),
+                )
+
+                metric2.metric(
+                    "Qualified Leads",
+                    lead_stats.get("qualified_leads", 0),
+                )
+
+                metric3.metric(
+                    "Total Viewings",
+                    viewing_stats.get("total_viewings", 0),
+                )
+
+                metric4.metric(
+                    "Confirmation Rate",
+                    f"{viewing_stats.get('confirmation_rate', 0)}%",
+                )
+
+
+                st.divider()
+                st.markdown("### Lead Pipeline Breakdown")
+
+                pipeline1, pipeline2, pipeline3, pipeline4 = st.columns(4)
+
+                pipeline1.metric(
+                    "New",
+                    lead_stats.get("new_leads", 0),
+                )
+
+                pipeline2.metric(
+                    "Contacted",
+                    lead_stats.get("contacted_leads", 0),
+                )
+
+                pipeline3.metric(
+                    "Qualified",
+                    lead_stats.get("qualified_leads", 0),
+                )
+
+                pipeline4.metric(
+                    "Closed",
+                    lead_stats.get("closed_leads", 0),
+                )
+
+                st.divider()
+                st.markdown("### Viewing Appointment Breakdown")
+
+                viewing1, viewing2, viewing3, viewing4 = st.columns(4)
+
+                viewing1.metric(
+                    "Requested",
+                    viewing_stats.get("requested_viewings", 0),
+                )
+
+                viewing2.metric(
+                    "Confirmed",
+                    viewing_stats.get("confirmed_viewings", 0),
+                )
+
+                viewing3.metric(
+                    "Completed",
+                    viewing_stats.get("completed_viewings", 0),
+                )
+
+                viewing4.metric(
+                    "Cancelled",
+                    viewing_stats.get("cancelled_viewings", 0),
+                )
+
+                st.divider()
+                st.markdown("### Assigned Customer Leads")
+
+                assigned_leads_response = get_api_data(
+                    f"/agents/{selected_agent_id}/leads"
+                )
+
+                if assigned_leads_response is not None:
+                    assigned_leads = assigned_leads_response.get("leads", [])
+
+                    if assigned_leads:
+                        st.caption(
+                            f"{len(assigned_leads)} customer lead(s) assigned to "
+                            f"{selected_agent}."
+                        )
+
+                        lead_table = []
+
+                        for lead in assigned_leads:
+                            lead_table.append({
+                                "Customer": lead.get("customer_name", ""),
+                                "Email": lead.get("customer_email", ""),
+                                "Type": lead.get("lead_type", "").title(),
+                                "Suburb": lead.get("suburb", ""),
+                                "State": lead.get("state", ""),
+                                "Budget Min (AUD)": lead.get("budget_min"),
+                                "Budget Max (AUD)": lead.get("budget_max"),
+                                "Status": lead.get("status", "").title(),
+                            })
+
+                        st.dataframe(
+                            lead_table,
+                            use_container_width=True,
+                            hide_index=True,
+                        )
+
+                        assigned_leads_csv = create_csv_export(lead_table)
+
+                        st.download_button(
+                            label="Download Assigned Leads (CSV)",
+                            data=assigned_leads_csv,
+                            file_name="agent_assigned_leads.csv",
+                            mime="text/csv",
+                            key="download_agent_assigned_leads",
+                        )
+
+                    else:
+                        st.info("This agent currently has no assigned customer leads.")
+
+                else:
+                    st.error("Unable to retrieve this agent's assigned customer leads.")
+
+        else:
+            st.info("No agents have been registered yet.")
+
+    else:
+        st.error(
+            "Unable to retrieve agent information. "
+            "Check that the FastAPI server is running."
         )
 
 # ============================================================

@@ -186,6 +186,26 @@ def get_agent_statistics(agent_id: UUID):
         "statistics": jsonable_encoder(statistics),
     }
 
+@app.get("/agents/{agent_id}/leads")
+def get_agent_assigned_leads(agent_id: UUID):
+    """Return all leads assigned to one agent."""
+
+    agent = get_agent_by_id(agent_id)
+
+    if agent is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Agent not found.",
+        )
+
+    assigned_leads = fetch_leads_by_agent(agent_id)
+
+    return {
+        "agent": jsonable_encoder(agent),
+        "total_leads": len(assigned_leads),
+        "leads": jsonable_encoder(assigned_leads),
+    }
+
 
 @app.get("/agents/{agent_id}/viewing-statistics")
 def get_agent_viewing_performance(agent_id: UUID):
