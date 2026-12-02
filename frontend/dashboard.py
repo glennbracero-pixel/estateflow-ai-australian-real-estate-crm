@@ -1044,6 +1044,79 @@ with tab4:
     )
 
     # Lead status chart
+    st.markdown("#### Lead performance overview")
+
+    lead_col1, lead_col2 = st.columns(2)
+
+    buyer_leads = [
+        lead for lead in leads
+        if lead.get("lead_type") == "buyer"
+    ]
+
+    seller_leads = [
+        lead for lead in leads
+        if lead.get("lead_type") == "seller"
+    ]
+
+    qualified_leads = [
+        lead for lead in leads
+        if lead.get("status") == "qualified"
+    ]
+
+    qualified_percentage = (
+        len(qualified_leads) / len(leads) * 100
+        if leads else 0
+    )
+
+    lead_col1.metric(
+        "Buyer enquiries",
+        len(buyer_leads)
+    )
+
+    lead_col2.metric(
+        "Seller enquiries",
+        len(seller_leads)
+    )
+
+    lead_col3, lead_col4 = st.columns(2)
+
+    lead_col3.metric(
+        "Qualified leads",
+        len(qualified_leads)
+    )
+
+    lead_col4.metric(
+        "Qualified lead rate",
+        f"{qualified_percentage:.1f}%"
+    )
+
+    st.markdown("#### Buyer versus seller enquiries")
+
+    lead_type_counts = {
+        "Buyer": len(buyer_leads),
+        "Seller": len(seller_leads),
+    }
+
+    st.bar_chart(
+        lead_type_counts,
+        x_label="Lead type",
+        y_label="Number of leads",
+    )
+
+    st.markdown("#### Leads by Australian state")
+
+    state_counts = {}
+
+    for lead in leads:
+        state = lead.get("state", "Unknown")
+        state_counts[state] = state_counts.get(state, 0) + 1
+
+    st.bar_chart(
+        state_counts,
+        x_label="Australian state",
+        y_label="Number of leads",
+    )
+
     st.markdown("#### Lead status breakdown")
 
     lead_status_counts = {
